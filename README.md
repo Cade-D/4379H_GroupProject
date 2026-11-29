@@ -8,9 +8,9 @@ The code in this repository contains, among other artifacts, proof-of-concept at
 - [CVE-2023-46445](https://nvd.nist.gov/vuln/detail/CVE-2023-46445) (AsyncSSH rogue extension negotiation)
 - [CVE-2023-46446](https://nvd.nist.gov/vuln/detail/CVE-2023-46446) (AsyncSSH rogue session attack)
 
------------------ CS 4379H Group 2 Section -----------------
+----------------- CS 4379H Group 2 Section ---------------------
 
-------------------------------------------------------------
+----------------- CS 4379H Group 2 Section End -----------------
 
 ## Description & Requirements
 
