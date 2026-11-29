@@ -9,6 +9,7 @@ The code in this repository contains, among other artifacts, proof-of-concept at
 - [CVE-2023-46446](https://nvd.nist.gov/vuln/detail/CVE-2023-46446) (AsyncSSH rogue session attack)
 
 ----------------- CS 4379H Group 2 Section ---------------------
+  
   Prior Research Paper: https://www.ndss-symposium.org/wp-content/uploads/2017/09/transcript-collision-attacks-breaking-authentication-tls-ike-ssh.pdf
   Paper that builds off of the paper we used: https://dl.acm.org/doi/epdf/10.1145/3730567.3764475
 
