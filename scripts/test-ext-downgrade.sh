@@ -146,7 +146,7 @@ function select_and_run_poc_proxy {
 
 function run_client_direct {
   echo "[+] Connecting with $CLIENT_IMPL_NAME client to $SERVER_IMPL_NAME server at 127.0.0.1:$SERVER_PORT as user victim"
-  if [[ $CLIENT_IMPL -eq 1 ]]; then
+  if [[ $CLIENT_IMPL -eq 1 ]] || [[ $CLIENT_IMPL -eq 3 ]]; then
     docker run \
       --network host \
       --name "$CLIENT_CONTAINER_NAME-direct" \
@@ -161,7 +161,7 @@ function run_client_direct {
 
 function run_client_poc {
   echo "[+] Connecting with $CLIENT_IMPL_NAME client to PoC proxy at 127.0.0.1:$POC_PORT as user victim"
-  if [[ $CLIENT_IMPL -eq 1 ]]; then
+  if [[ $CLIENT_IMPL -eq 1 ]] || [[ $CLIENT_IMPL -eq 3 ]]; then
     docker run \
       --network host \
       --name "$CLIENT_CONTAINER_NAME-poc" \
@@ -170,7 +170,7 @@ function run_client_poc {
     docker run \
       --network host \
       --name "$CLIENT_CONTAINER_NAME-poc" \
-      $CLIENT_IMAGE -v -P $POC_PORT -batch -sshlog /dev/stdout victim@127.0.0.1 > /dev/null 2>&1    
+      $CLIENT_IMAGE -v -P $POC_PORT -batch -sshlog /dev/stdout victim@127.0.0.1 > /dev/null 2>&1
   fi
 }
 
