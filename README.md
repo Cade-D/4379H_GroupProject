@@ -9,6 +9,20 @@ The code in this repository contains, among other artifacts, proof-of-concept at
 - [CVE-2023-46446](https://nvd.nist.gov/vuln/detail/CVE-2023-46446) (AsyncSSH rogue session attack)
 
 ----------------- CS 4379H Group 2 Section ---------------------
+  Prior Research Paper: https://www.ndss-symposium.org/wp-content/uploads/2017/09/transcript-collision-attacks-breaking-authentication-tls-ike-ssh.pdf
+  Paper that builds off of the paper we used: https://dl.acm.org/doi/epdf/10.1145/3730567.3764475
+
+  To run Cade's Code that tests patched SSH version 9.6:
+    1) clone the repository, and checkout cade_branch2
+    2) Download OpenSSH 9.6p1 with "curl -o impl/openssh/source/openssh-9.6p1.tar.gz \
+        https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.6p1.tar.gz"
+    3) Build Docker Images. run "bash impl/build.sh", and "bash pocs/build.sh"
+    4) When running all tests, you will be prompted to select a client version, server version and variant. For testing the unpatched client, choose 2, for the patched
+        client choose 3. For unpatched server choose 1 or 2, for the patched server choose 3. Then choose variant 1.
+    5) Tests:
+        Sequence Number Manipulation: bash scripts/test-ext-sqn-manipulation.sh
+        Extension Downgrade: bash scripts/test-ext-downgrade.sh
+        Strict Kex (Cades attack): bash scripts/test-strict-kex-downgrade.sh
 
 ----------------- CS 4379H Group 2 Section End -----------------
 
