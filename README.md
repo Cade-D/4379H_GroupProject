@@ -10,20 +10,40 @@ The code in this repository contains, among other artifacts, proof-of-concept at
 
 ----------------- CS 4379H Group 2 Section ---------------------
   
-  Prior Research Paper: https://www.ndss-symposium.org/wp-content/uploads/2017/09/transcript-collision-attacks-breaking-authentication-tls-ike-ssh.pdf
-  Paper that builds off of the paper we used: https://dl.acm.org/doi/epdf/10.1145/3730567.3764475
+  - Prior Research Paper: https://www.ndss-symposium.org/wp-content/uploads/2017/09/transcript-collision-attacks-breaking-authentication-tls-ike-ssh.pdf
+  - Paper that builds off of the paper we used: https://dl.acm.org/doi/epdf/10.1145/3730567.3764475
 
   To run Cade's Code that tests patched SSH version 9.6:
-    1) clone the repository, and checkout cade_branch2
-    2) Download OpenSSH 9.6p1 with "curl -o impl/openssh/source/openssh-9.6p1.tar.gz \
-        https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.6p1.tar.gz"
-    3) Build Docker Images. run "bash impl/build.sh", and "bash pocs/build.sh"
-    4) When running all tests, you will be prompted to select a client version, server version and variant. For testing the unpatched client, choose 2, for the patched
-        client choose 3. For unpatched server choose 1 or 2, for the patched server choose 3. Then choose variant 1.
-    5) Tests:
-        Sequence Number Manipulation: bash scripts/test-ext-sqn-manipulation.sh
-        Extension Downgrade: bash scripts/test-ext-downgrade.sh
-        Strict Kex (Cades attack): bash scripts/test-strict-kex-downgrade.sh
+
+1. Clone the repository and checkout `cade_branch2`.
+2. Download OpenSSH 9.6p1:
+   ```bash
+   curl -o impl/openssh/source/openssh-9.6p1.tar.gz \
+     https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.6p1.tar.gz
+   ```
+3. Build Docker images by running `bash impl/build.sh` and `bash pocs/build.sh`.
+4. When running all tests, you will be prompted to select a client version, server version, and variant:
+   - **Unpatched client:** choose `2`
+   - **Patched client:** choose `3`
+   - **Unpatched server:** choose `1` or `2`
+   - **Patched server:** choose `3`
+   - **Variant:** choose `1`
+5. Run the tests:
+   - **Sequence Number Manipulation:** `bash scripts/test-ext-sqn-manipulation.sh`
+   - **Extension Downgrade:** `bash scripts/test-ext-downgrade.sh`
+   - **Strict Kex (Cade's attack):** `bash scripts/test-strict-kex-downgrade.sh`
+
+
+  To run Gavin's Code that tests different servers and clients involving this exploit:
+
+1. Clone the repository and checkout `gavin_branch`.
+2. Ensure Docker is running and ports `2200` and `2201` are free
+3. Run the automated `strict-kex` and non-OpenSSH server suite (this automatically builds all required base, patched, and Dropbear/libssh server Docker images and executes all 12 `RcvIncrease` pairings with no prompts):
+   ```bash
+   bash scripts/test-strict-kex-extension.sh
+   ```
+
+
 
 ----------------- CS 4379H Group 2 Section End -----------------
 
