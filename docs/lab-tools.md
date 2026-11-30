@@ -25,11 +25,32 @@ Internet access is needed to build or obtain the images:
 python .\dashboard\server.py
 ```
 
-Open `http://127.0.0.1:8765/`, select **Run comparison**, and wait for both
+Open `http://127.0.0.1:8765/`, select **SSH comparison**, then **Run comparison**, and wait for both
 columns to show Completed. The left column shows legacy/ChaCha20 handshakes;
 the right shows the patched/strict-KEX and AES-CTR controls. Scroll the event
 timelines to review the original audit evidence and scanner output. Select
 **Open handshake simulation** for the separate illustrative animation.
+
+For the VNC experiment, select **VNC over SSH**, then **Run VNC experiment**.
+The timeline shows an authenticated SSH forward, real RFB 3.8 initialization
+and framebuffer bytes, and the audit of that same connection. It compares
+legacy ChaCha20 against an AES-256-CTR control; it does not display an
+interactive desktop. Each `terrapin-lab-results-vnc-*` directory contains
+`*.ssh.log`, `*.audit.txt`, `*.rfb.json`, and image metadata.
+
+The VNC server is x11vnc backed by Xvfb, bound to the server container's
+loopback interface. VNC authentication is disabled **only in this disposable
+lab**; SSH uses a freshly generated public key and disables host-key checking
+only for the disposable peer. No ports are published, and the containers,
+internal network, and uniquely tagged VNC image are removed after the run.
+Anyone with Docker daemon access can still access these resources. Build
+cache and the existing or newly built legacy image remain. Do not copy this
+insecure VNC configuration to a real system.
+
+This demonstrates a real VNC protocol connection over an SSH transport with
+potentially vulnerable negotiation, not a successful attack, VNC plaintext
+exposure, or a VNC-specific vulnerability. The AES control is compliant only
+under the auditor's Terrapin check.
 
 On Linux or macOS, use `python3 dashboard/server.py`. Set a different port with
 `--port 8766`. The server binds only to `127.0.0.1`; leave it running until the
@@ -40,8 +61,8 @@ reports, scanner output, and image metadata. These directories and the
 details. The dashboard replays previous events on reload; a new run resets the
 display, not the saved evidence.
 
-The fixed command accepts no browser-provided arguments, and only one
-comparison can run at a time through the dashboard. Requests require the
+The fixed commands accept no browser-provided arguments, and only one
+experiment can run at a time through the dashboard. Requests require the
 `X-Lab-Action: start` header and browser-originated requests must match the
 dashboard's origin. This is not authentication: other local processes can
 access the API. The dashboard displays producer-reported events and does not

@@ -77,6 +77,8 @@
     .btn.start { border-color: #7ed88e; background: #9bf0a8; color: #0b1c0d; }
     .btn.start:hover:not(:disabled) { background: #c1ffca; }
     a.btn { display: inline-block; text-decoration: none; }
+    .tabs { display: flex; gap: 8px; margin-top: 16px; }
+    .tabs .btn[aria-selected="true"] { border-color: var(--green); color: var(--green); }
     .action-note { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
     .run-error { color: var(--red); font-size: 12px; margin: 10px 0 0; overflow-wrap: anywhere; }
     .run-error:empty { display: none; }
@@ -134,6 +136,12 @@
       <div class="intro-meta"><strong>LOCAL SESSION</strong>EVENT SOURCE: JSONL<br>STREAM: SERVER-SENT EVENTS</div>
     </section>
 
+    <div class="tabs" role="tablist" aria-label="Lab experiments">
+      <button type="button" class="btn" role="tab" id="tab-comparison" aria-selected="true" aria-controls="panel-comparison">SSH comparison</button>
+      <button type="button" class="btn" role="tab" id="tab-vnc" aria-selected="false" aria-controls="panel-vnc">VNC over SSH</button>
+    </div>
+    <div class="notice" id="notice" role="status">Start Docker Desktop, choose a tab, and run the experiment. Previous results may appear until a new run starts.</div>
+    <section id="panel-comparison" role="tabpanel" aria-labelledby="tab-comparison">
     <section class="topology" aria-label="Illustrative SSH network topology">
       <div class="topology-head"><span>[ NETWORK TOPOLOGY ]</span><span>ILLUSTRATIVE ONLY / NOT A LIVE TRACE</span></div>
       <pre aria-hidden="true">  +------------+           +--------------+           +------------+
@@ -145,7 +153,6 @@
       <p class="topology-note">Conceptual path: SSH client to network path to SSH server. *VNC forwarding is optional. This diagram does not indicate live traffic, a tunnel, or an observed interception.</p>
     </section>
 
-    <div class="notice" id="notice" role="status">Start Docker Desktop, then select Run comparison. Previously saved results may appear until a new run starts.</div>
     <div class="actions">
       <button type="button" class="btn start" id="start-demo">[ Run comparison ]</button>
       <a class="btn" href="/visualizer" target="_blank" rel="noopener">[ Open handshake simulation ]</a>
@@ -182,6 +189,30 @@
     </section>
     <div class="legend"><span><i></i> [OBSERVED] reported by the lab</span><span class="illustrative"><i></i> [ILLUSTRATIVE] explanatory, not an observation</span></div>
     <p class="footer">// Negotiation audit only: no attack, authenticated session, VNC tunnel, or VNC traffic exposure is demonstrated. "Compliant" applies only to this Terrapin check.</p>
+    </section>
+    <section id="panel-vnc" role="tabpanel" aria-labelledby="tab-vnc" hidden>
+      <div class="topology">
+        <div class="topology-head"><span>[ REAL VNC OVER SSH ]</span><span>ISOLATED DOCKER NETWORK / NO HOST PORTS</span></div>
+        <p class="topology-note" style="padding-top:12px">A real VNC server sends a framebuffer update through an authenticated SSH local forward. The same SSH connection is audited for Terrapin conditions. An AES-256-CTR tunnel provides a control.</p>
+      </div>
+      <div class="actions" style="margin-top:14px"><button type="button" class="btn start" id="start-vnc">[ Run VNC experiment ]</button></div>
+      <p class="action-note">The first build may take several minutes. This tests the VNC protocol, not an interactive desktop.</p>
+      <p class="run-error" id="vnc-error" role="alert"></p>
+      <article class="run" data-mode="vnc">
+        <div class="run-head">
+          <div><div class="small-label run-id">[ LIVE EVIDENCE ]</div><h2>VNC protocol + SSH audit</h2><p>Legacy ChaCha20 and AES-CTR control</p></div>
+          <span class="status" data-role="status">Idle</span>
+        </div>
+        <div class="run-body">
+          <p class="run-error" data-role="error" role="alert"></p>
+          <div class="section-heading"><h3>Results</h3><span class="small-label">OBSERVED</span></div>
+          <div class="summary" data-role="summary"><p class="empty">No evidence received yet.</p></div>
+          <div class="section-heading"><h3>Live evidence timeline</h3><span class="event-count" data-role="count">0 EVENTS</span></div>
+          <ol class="timeline" data-role="timeline" aria-label="VNC experiment timeline"><li class="empty">Events for this experiment will appear here.</li></ol>
+        </div>
+      </article>
+      <p class="footer">// A potentially vulnerable SSH transport is not proof of an exploit or exposed VNC traffic. The VNC server disables VNC authentication only inside this disposable lab.</p>
+    </section>
     </div>
     </div>
   </main>
@@ -192,6 +223,8 @@
       const connection = document.getElementById("connection");
       const start = document.getElementById("start-demo");
       const demoError = document.getElementById("demo-error");
+      const startVnc = document.getElementById("start-vnc");
+      const vncError = document.getElementById("vnc-error");
       // Keep each run's rendered data separate while sharing one SSE stream.
       const runs = new Map();
       document.querySelectorAll(".run").forEach((element) => {
@@ -208,7 +241,17 @@
         const mode = element.dataset.mode;
         runs.set(mode, run);
       });
-      start.addEventListener("click", startRun);
+      start.addEventListener("click", () => startRun(start, demoError, "/run"));
+      startVnc.addEventListener("click", () => startRun(startVnc, vncError, "/run-vnc"));
+      document.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll('[role="tab"]').forEach((item) => {
+            const selected = item === tab;
+            item.setAttribute("aria-selected", String(selected));
+            document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
+          });
+        });
+      });
 
       function setStatus(run, value) {
         const normalized = value.toLowerCase();
@@ -279,7 +322,7 @@
         const run = runs.get(event.mode);
         if (!run) {
           notice.className = "notice error";
-          notice.textContent = "An event was ignored because its mode is not run_a or run_b.";
+          notice.textContent = "An event was ignored because its mode is not recognized.";
           return;
         }
         if (event.reset === true) clearRun(run);
@@ -291,20 +334,20 @@
         displayEvent(run, event);
       }
 
-      async function startRun() {
-        start.disabled = true;
-        demoError.textContent = "";
+      async function startRun(button, errorDisplay, path) {
+        button.disabled = true;
+        errorDisplay.textContent = "";
         try {
-          const response = await fetch("/run", {
+          const response = await fetch(path, {
             headers: { "X-Lab-Action": "start" },
             cache: "no-store"
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Run request failed.");
         } catch (error) {
-          demoError.textContent = error instanceof Error ? error.message : "Run request failed.";
+          errorDisplay.textContent = error instanceof Error ? error.message : "Run request failed.";
         } finally {
-          start.disabled = false;
+          button.disabled = false;
         }
       }
 

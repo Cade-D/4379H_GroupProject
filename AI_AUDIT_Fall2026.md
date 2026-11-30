@@ -46,12 +46,13 @@ One log per team, kept in the root of your GitHub repository and updated as you 
 | 13 | 11/29/26 | Student Researcher | I asked AI to add comments explaining the auditor, lab, dashboard, and visualizer. | — | Partially | AI ran 14 existing tests and checked Python syntax after adding the comments. The tests do not independently verify every explanation. | @ConnorOswalt |
 | 14 | 11/29/26 | Student Researcher | AI converted this verification log from a Word document to Markdown. | OK | Yes | AI compared the Markdown against the original document's nonempty paragraphs and table cells. | @ConnorOswalt |
 | 15 | 11/30/26 | Reproducibility Checker | AI connected the dashboard to the isolated SSH comparison and added live results and demo instructions. | — | Partially | AI ran 16 tests and a browser-driven Docker comparison; the four displayed verdicts matched the saved audit reports. Human review and independent verification are still needed. | @ConnorOswalt |
+| 16 | 11/30/26 | Reproducibility Checker | AI added a dashboard experiment that sends real VNC framebuffer data through SSH and audits the tunnel's negotiation. | — | Partially | AI ran the Docker lab and browser flow, checked the RFB transfer, SSH forward logs, and contrasting ChaCha20/AES-CTR verdicts, and ran 20 tests. Human review and independent verification are still needed; this is not an exploit demonstration. | @ConnorOswalt |
 
 ## End-of-semester summary (fill in before the final demo)
 
-**Total AI outputs logged:** 15    **Verified correct:** 9    **Failed verification:** 1
+**Total AI outputs logged:** 16    **Verified correct:** 9    **Failed verification:** 1
 
-Five entries are partially verified and are not included in the verified or failed counts.
+Six entries are partially verified and are not included in the verified or failed counts.
 
 **The two most consequential AI failures (present these in Task 6, lessons learned):**
 

@@ -54,15 +54,30 @@ the repository root; the first run may take several minutes.
    python .\dashboard\server.py
    ```
    On Linux or macOS, use `python3 dashboard/server.py`.
-2. Open **http://127.0.0.1:8765/** and select **Run comparison**. Watch the
-   progress and reports appear in both columns. Leave the terminal open until
-   the run completes. The dashboard shows the results directory containing the
-   SSH logs, audit reports, scanner results, and image metadata.
-3. Select **Open handshake simulation**. Step through the legacy scenario,
-   then enable strict KEX and step through again. The animation is a model, not
-   a live attack or packet capture. Stop the dashboard with Ctrl+C when done.
+2. Open **http://127.0.0.1:8765/**, select **VNC over SSH**, then select
+   **Run VNC experiment**. Leave the terminal open until it completes.
+3. Show the real RFB framebuffer transfer, SSH tunnel log lines, and the two
+   audit verdicts. The legacy ChaCha20 connection is expected to be potentially
+   vulnerable; the AES-256-CTR connection is the control. The results directory
+   shown in the dashboard contains the original SSH logs, audit reports, RFB
+   summaries, and image metadata.
+4. Optionally select **SSH comparison** for four negotiation-only cases and
+   scanner results, or **Open handshake simulation** for an illustrative model.
+   Stop the dashboard with Ctrl+C when done.
 
-The lab runs the official Terrapin scanner against both servers and audits
+The VNC experiment authenticates with a disposable SSH key and receives a real
+VNC framebuffer update through each SSH forward. It shows protocol evidence,
+not an interactive desktop. Its VNC server has authentication disabled and
+listens only on the server container's loopback interface; **do not use this
+configuration outside the disposable lab**. The lab publishes no host ports,
+but other users with Docker daemon access can access its containers.
+
+**What to say:** "This VNC session used an SSH tunnel with conditions
+potentially susceptible to Terrapin." Neither experiment executes an attack or
+shows VNC traffic being exposed. A "compliant" result applies only to this
+Terrapin check, not overall connection security.
+
+The separate SSH comparison runs the official Terrapin scanner against both servers and audits
 four captured SSH handshakes:
 
 | Client | Server | Forced cipher | Expected audit result |
@@ -78,10 +93,7 @@ Docker network without published ports and cleans up its own containers,
 network, and patched image. Other Docker users can access the containers.
 Logs may contain sensitive details.
 
-**What to say:** The comparison identifies conditions potentially susceptible
-to Terrapin and tests controls. It does **not** execute an attack, authenticate,
-establish a VNC tunnel, or show VNC traffic being exposed. A "compliant" result
-applies only to this Terrapin check, not overall connection security.
+The SSH comparison itself does not authenticate or establish a VNC tunnel.
 
 For a command-line run or troubleshooting, see the [lab tools guide](./docs/lab-tools.md).
 To audit an existing OpenSSH `ssh -vvv` stderr log, including one from a VNC-carrying SSH connection:
@@ -196,7 +208,7 @@ $ pocs/build.sh
 ## Lab tools
 
 - **Visualizer:** Open [terrapin-visualizer.html](./terrapin-visualizer.html) for a standalone handshake simulation.
-- **Dashboard:** Start the isolated comparison and stream progress and reports into a local side-by-side view.
+- **Dashboard:** Run the isolated SSH comparison or VNC-over-SSH protocol experiment and stream evidence live.
 - **Auditor:** Inspect an `ssh -vvv` log for Terrapin mitigation evidence.
 - **Comparison lab:** Run isolated SSH negotiations against patched and legacy implementations, plus the official scanner.
 
@@ -251,7 +263,7 @@ docker run --rm -v ./sample:/files terrapin-artifacts/scan-util tidy-zgrab2 -i /
     │   ├── openssh                  # OpenSSH 9.4p1 / 9.5p1 (client / server) Dockerfile and additional files
     │   ├── putty                    # PuTTY 0.79 (client only) Dockerfile and additional files
     │   └── build.sh                 # Script to build all required implementation Docker images for reproducing our results
-    ├── lab                          # Patched OpenSSH image for the isolated comparison lab
+    ├── lab                          # Patched SSH image and isolated VNC server/probe
     ├── pocs                         # Proof of concept scripts
     │   ├── sqn-manipulations        # Scripts related to sequence number manipulation (section 4.1)
     │   ├── ext-downgrade            # Scripts related to the extension downgrade attack (section 5.2)
@@ -269,6 +281,7 @@ docker run --rm -v ./sample:/files terrapin-artifacts/scan-util tidy-zgrab2 -i /
     │   ├── bench-ext-downgrade.sh   # Benchmark script to evaluate the success rate of the CBC-EtM variant of the extension downgrade attack
     │   ├── cleanup-system.sh        # A cleanup script which can be used to containers and images related to these artifacts
     │   ├── run_terrapin_lab.py      # Isolated comparison and scanner lab
+    │   ├── run_vnc_lab.py           # Isolated VNC-over-SSH protocol experiment
     │   ├── start-wireshark.sh       # A convenience script to start Wireshark capturing on lo interface with SSH decoding and display filter
     │   ├── test-asyncssh-rogue-ext-negotiation.sh
     │   │                            # Test script for the AsyncSSH-specific rogue extension negotiation attack (section 6.1 / figure 6)
@@ -276,7 +289,7 @@ docker run --rm -v ./sample:/files terrapin-artifacts/scan-util tidy-zgrab2 -i /
     │   │                            # Test script for the AsyncSSH-specific rogue session attack (section 6.2 / figure 7)
     │   ├── test-ext-downgrade.sh    # Test script for the extension downgrade attack (section 5.2 / figure 5)
     │   └── test-sqn-manipulation.sh # Test script for sequence number manipulation (section 4.1)
-    ├── tests                        # Auditor and dashboard tests, including captured-log fixtures
+    ├── tests                        # Auditor, VNC probe, and dashboard tests
     ├── terrapin-visualizer.html     # Standalone handshake teaching visualizer
     ├── traces                       # PCAP traces of the PoC scripts
     ├── LICENSE

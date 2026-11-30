@@ -19,6 +19,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 MODES = ("run_a", "run_b")
 LAB_SCRIPT = ROOT.parent / "scripts" / "run_terrapin_lab.py"
+VNC_LAB_SCRIPT = ROOT.parent / "scripts" / "run_vnc_lab.py"
 RESULTS_ROOT = ROOT.parent
 CASES = {
     "patched-client-patched-server": ("run_b", "Patched client + patched server"),
@@ -94,6 +95,46 @@ def run_lab(events_path: Path) -> None:
         raise
 
 
+def run_vnc_lab(events_path: Path) -> None:
+    output = RESULTS_ROOT / f"terrapin-lab-results-vnc-{uuid.uuid4().hex[:12]}"
+    write_event(events_path, "vnc", "Starting isolated VNC-over-SSH experiment.",
+                status="running", reset=True, metadata={"Results directory": str(output)})
+    try:
+        with subprocess.Popen(
+            [sys.executable, "-u", str(VNC_LAB_SCRIPT), "--output", str(output)],
+            cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+        ) as process:
+            assert process.stdout is not None
+            try:
+                for line in process.stdout:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        event = json.loads(line)
+                    except json.JSONDecodeError:
+                        event = {"message": line}
+                    if not isinstance(event, dict) or not isinstance(event.get("message"), str):
+                        raise RuntimeError("Invalid VNC lab progress event")
+                    metadata = event.get("metadata", {})
+                    if not isinstance(metadata, dict):
+                        raise RuntimeError("Invalid VNC lab event metadata")
+                    write_event(events_path, "vnc", event["message"], metadata=metadata)
+            except (OSError, RuntimeError):
+                for _ in process.stdout:
+                    pass
+                raise
+            returncode = process.wait()
+        if returncode:
+            raise RuntimeError(f"VNC lab exited with code {returncode}; see the timeline.")
+        write_event(events_path, "vnc", "VNC experiment complete. Evidence saved.",
+                    status="completed")
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        write_event(events_path, "vnc", f"VNC experiment failed: {error}", status="error")
+        raise
+
+
 def reject_nonfinite(value: str) -> None:
     """Reject Python's nonstandard NaN/Infinity JSON extensions."""
     raise ValueError(f"{value} is not valid JSON")
@@ -126,8 +167,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.serve_html(ROOT / "index.html")
         elif target.path == "/visualizer":
             self.serve_html(ROOT.parent / "terrapin-visualizer.html")
-        elif target.path == "/run":
-            self.start_run(target.query, host)
+        elif target.path in ("/run", "/run-vnc"):
+            self.start_run(target.query, host, target.path == "/run-vnc")
         elif target.path == "/events":
             self.stream_events()
         else:
@@ -160,7 +201,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def start_run(self, query: str, host: str) -> None:
+    def start_run(self, query: str, host: str, vnc: bool) -> None:
         # A custom header and browser origin checks restrict cross-site
         # requests; they are not authentication against local processes.
         origin = self.headers.get("Origin")
@@ -179,7 +220,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(409, {"error": "A comparison is already in progress."})
             return
         try:
-            run_lab(self.server.events_path)
+            if vnc:
+                run_vnc_lab(self.server.events_path)
+            else:
+                run_lab(self.server.events_path)
         except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as error:
             self.log_error("Lab comparison failed: %s", error)
             self.send_json(500, {"error": f"Lab comparison failed: {error}"})

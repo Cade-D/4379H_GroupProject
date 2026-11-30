@@ -65,6 +65,8 @@ class DashboardTests(unittest.TestCase):
         self.assertIn(b"Run comparison", page)
         self.assertIn(b"Legacy + ChaCha20", page)
         self.assertIn(b"Strict KEX / AES-CTR", page)
+        self.assertIn(b"VNC over SSH", page)
+        self.assertIn(b"Run VNC experiment", page)
         self.assertEqual(self.request("/visualizer")[0], 200)
         status, _ = self.request("/", {"Host": "example.com"})
         self.assertEqual(status, 403)
@@ -84,6 +86,37 @@ class DashboardTests(unittest.TestCase):
             run.assert_called_once_with(self.events)
         with self.server.run_lock:
             self.assertEqual(self.request("/run", {"X-Lab-Action": "start"})[0], 409)
+            self.assertEqual(self.request("/run-vnc", {"X-Lab-Action": "start"})[0], 409)
+        self.assertEqual(self.request("/run-vnc", {})[0], 403)
+        self.assertEqual(self.request("/run-vnc?mode=other", {"X-Lab-Action": "start"})[0], 400)
+
+    def test_vnc_lab_streams_evidence_and_completion(self):
+        script = Path(self.directory.name) / "fake_vnc_lab.py"
+        script.write_text(
+            "import json\n"
+            "print(json.dumps({'message': 'RFB framebuffer received', "
+            "'metadata': {'Verdict': 'POTENTIALLY VULNERABLE'}}), flush=True)\n",
+            encoding="utf-8",
+        )
+        with patch.object(dashboard, "VNC_LAB_SCRIPT", script), \
+             patch.object(dashboard, "RESULTS_ROOT", Path(self.directory.name)):
+            self.assertEqual(self.request("/run-vnc", {"X-Lab-Action": "start"})[0], 200)
+        events = [json.loads(line) for line in self.events.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(all(event["mode"] == "vnc" for event in events))
+        self.assertEqual(events[0]["status"], "running")
+        self.assertEqual(events[1]["metadata"]["Verdict"], "POTENTIALLY VULNERABLE")
+        self.assertEqual(events[-1]["status"], "completed")
+
+    def test_vnc_lab_failure_is_visible(self):
+        script = Path(self.directory.name) / "failed_vnc_lab.py"
+        script.write_text("import sys\nprint('VNC startup failed', flush=True)\nsys.exit(1)\n", encoding="utf-8")
+        with patch.object(dashboard, "VNC_LAB_SCRIPT", script), \
+             patch.object(dashboard, "RESULTS_ROOT", Path(self.directory.name)):
+            status, _ = self.request("/run-vnc", {"X-Lab-Action": "start"})
+        self.assertEqual(status, 500)
+        events = [json.loads(line) for line in self.events.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(any("VNC startup failed" in event["message"] for event in events))
+        self.assertEqual(events[-1]["status"], "error")
 
     def test_run_streams_four_reports_and_scanner_results(self):
         script = Path(self.directory.name) / "fake_lab.py"
