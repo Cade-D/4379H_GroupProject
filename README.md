@@ -120,6 +120,48 @@ Changing either setting resets the simulation. The displayed counters model
 only server-to-client packets; omitted packets and the other direction make
 the numbers illustrative, not a packet capture or a live attack.
 
+## Local live comparison dashboard
+
+The local dashboard compares events from two runs. It needs Python 3.9+ and
+uses only the standard library:
+
+```powershell
+python .\dashboard\server.py
+```
+
+Open `http://127.0.0.1:8765/`. On Linux or macOS, use
+`python3 dashboard/server.py`. Set a different port with `--port 8766`.
+The server binds only to `127.0.0.1`; stop it with Ctrl+C.
+
+The Start buttons call `/run?mode=run_a` or `/run?mode=run_b`. The
+`run_lab(mode)` function in [dashboard/server.py](./dashboard/server.py) is
+deliberately **not configured** and returns an error until you implement it.
+It is called synchronously on a request thread, so it may run a command while
+the event stream remains available. Use a fixed, trusted command per mode
+(prefer `subprocess.run` with an argument list and `check=True`); never pass
+arbitrary browser input to a shell. Requests need the `X-Lab-Action: start`
+header; browser-originated requests must match the dashboard's origin. This
+is not user authentication: other local processes can access the API.
+
+Write newline-terminated UTF-8 JSON objects to `dashboard/events.jsonl`, for
+example:
+
+```json
+{"mode":"run_a","timestamp":"2026-01-01T12:00:00Z","source":"observed","message":"Key exchange completed","status":"running","metadata":{"cipher":"aes256-ctr"}}
+{"mode":"run_b","timestamp":"2026-01-01T12:00:01Z","source":"illustrative","message":"Sequence numbers shown are a model"}
+```
+
+Each event needs a `mode` of `run_a` or `run_b`. The optional `timestamp`,
+`source`, `message`, `status`, and `metadata` fields populate the timeline,
+badge, and summary. Only `observed` and `illustrative` are classified; other
+sources are labeled unclassified. Missing timestamps are shown as unavailable.
+Metadata updates merge into the selected run. The server replays existing
+complete lines on initial connection, waits for incomplete lines, and resumes
+after a reconnect. Invalid lines produce a visible stream warning. Clear
+removes a column's displayed events and metadata, not the file or a running
+command. The event file is ignored by Git; it may contain sensitive details.
+The dashboard displays producer-reported events and does not verify an exploit.
+
 ## Audit an SSH connection for Terrapin
 
 The offline auditor reads an OpenSSH client `ssh -vvv` stderr log and checks the

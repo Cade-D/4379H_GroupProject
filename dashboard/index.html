@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrapin | Live Lab Comparison</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0e17;
+      --panel: #121b29;
+      --line: #2a384a;
+      --text: #e8edf6;
+      --muted: #95a5b9;
+      --dim: #708298;
+      --cyan: #66e4dc;
+      --purple: #ae9aff;
+      --amber: #ffcd84;
+      --red: #ff9397;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% -18%, #1c2943, var(--bg) 58%);
+      color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .wrap { max-width: 1280px; margin: auto; padding: 28px 32px 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+    .mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--cyan); border: 1px solid #32515a; border-radius: 9px; background: #142a30; }
+    .connection { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .connection::before, .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #77869a; flex: 0 0 auto; }
+    .connection.online::before { background: var(--cyan); box-shadow: 0 0 10px #66e4dc80; }
+    .connection.error::before { background: var(--red); }
+    .intro { margin: 52px 0 28px; }
+    .eyebrow, .small-label, .event-source, .event-count { color: var(--dim); font-size: 10px; letter-spacing: .13em; font-weight: 750; text-transform: uppercase; }
+    .eyebrow { color: var(--cyan); display: flex; gap: 9px; align-items: center; }
+    .eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--cyan); }
+    h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; letter-spacing: -.045em; margin: 15px 0 10px; font-weight: 720; }
+    h1 span { color: #9bacc3; }
+    .intro p { color: var(--muted); margin: 0; max-width: 690px; }
+    .notice { margin: 20px 0; padding: 13px 15px; border: 1px solid #34495c; background: #152331; border-radius: 9px; color: #b7c8d8; font-size: 12px; }
+    .notice strong { color: #dce8f1; }
+    .notice.error { border-color: #82434d; background: #342126; color: #e6bfc2; }
+    .runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .run { min-width: 0; border: 1px solid var(--line); border-radius: 13px; overflow: hidden; background: var(--panel); box-shadow: 0 18px 60px #0003; }
+    .run-head { padding: 20px 21px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; background: #172130; border-bottom: 1px solid var(--line); }
+    .run-id { color: var(--purple); }
+    .run-a .run-id { color: var(--amber); }
+    .run-head h2 { margin: 6px 0 2px; font-size: 19px; letter-spacing: -.025em; }
+    .run-head p { margin: 0; color: var(--muted); font-size: 11px; }
+    .status { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #39485b; background: #1d2a3a; color: #b3c2d2; border-radius: 20px; padding: 5px 9px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
+    .status.running { color: var(--cyan); border-color: #37635f; }
+    .status.running::before, .status.completed::before { background: var(--cyan); }
+    .status.completed { color: var(--cyan); }
+    .status.error { color: var(--red); border-color: #74434c; }
+    .status.error::before { background: var(--red); }
+    .run-body { padding: 20px 21px 23px; }
+    .actions { display: flex; gap: 8px; }
+    .btn { border: 1px solid #39485d; color: #d3ddeb; background: #1a2535; border-radius: 7px; padding: 8px 13px; font-size: 12px; font-weight: 750; }
+    .btn:hover:not(:disabled) { background: #243248; }
+    .btn.start { border-color: var(--cyan); background: var(--cyan); color: #0c2123; }
+    .btn.start:hover:not(:disabled) { background: #94f5ed; }
+    .action-note { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
+    .run-error { color: var(--red); font-size: 12px; margin: 10px 0 0; overflow-wrap: anywhere; }
+    .run-error:empty { display: none; }
+    .section-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 25px 0 11px; }
+    .section-heading h3 { margin: 0; font-size: 12px; }
+    .summary { border: 1px solid #2c3b4e; border-radius: 8px; background: #0e1723; padding: 12px 14px; min-height: 68px; }
+    .summary dl { margin: 0; }
+    .summary-row { display: grid; grid-template-columns: minmax(80px, .75fr) minmax(0, 1.25fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid #263648; }
+    .summary-row:last-child { border-bottom: 0; }
+    dt { color: #8192a9; font-size: 11px; overflow-wrap: anywhere; }
+    dd { margin: 0; color: #d8e3f0; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .empty { color: var(--dim); font-size: 12px; margin: 10px 0; }
+    .timeline { margin: 0; padding: 0; list-style: none; max-height: 410px; overflow: auto; }
+    .event { position: relative; border-left: 2px solid #3c4b60; margin-left: 5px; padding: 0 0 17px 17px; }
+    .event:last-child { padding-bottom: 2px; }
+    .event::before { content: ""; position: absolute; top: 5px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: #77869a; }
+    .event.observed { border-color: #376e6b; }
+    .event.observed::before { background: var(--cyan); }
+    .event.illustrative { border-color: #6b5b40; }
+    .event.illustrative::before { background: var(--amber); }
+    .event-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .event-source { border-radius: 4px; background: #263345; padding: 2px 6px; letter-spacing: .06em; font-size: 9px; }
+    .event.observed .event-source { background: #193b3c; color: var(--cyan); }
+    .event.illustrative .event-source { background: #3b3028; color: var(--amber); }
+    .event time { color: var(--dim); font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .event p { margin: 6px 0 0; color: #d0dbe8; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 20px; color: var(--muted); font-size: 11px; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); }
+    .legend .illustrative i { background: var(--amber); }
+    .footer { margin: 16px 0 0; color: var(--dim); font-size: 11px; }
+    @media (max-width: 700px) {
+      .wrap { padding: 20px 15px 32px; }
+      .intro { margin: 38px 0 24px; }
+      .runs { grid-template-columns: 1fr; }
+      .run-head, .run-body { padding-left: 16px; padding-right: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand"><span class="mark" aria-hidden="true">⌁</span> PROTOCOL LAB <span style="color:#53657d">/</span> LIVE</div>
+      <div class="connection" id="connection" role="status">Connecting to event stream</div>
+    </header>
+    <section class="intro">
+      <div class="eyebrow">LOCAL LAB &nbsp;·&nbsp; SIDE-BY-SIDE</div>
+      <h1>One protocol. <span>Two perspectives.</span></h1>
+      <p>Compare the events from two local test runs as they arrive. Observed data and illustrative explanations are labeled separately.</p>
+    </section>
+
+    <div class="notice" id="notice" role="status"><strong>Waiting for events.</strong> The local server streams complete JSON lines as they are written.</div>
+    <section class="runs" aria-label="Comparison runs">
+      <article class="run run-a" data-mode="run_a">
+        <div class="run-head">
+          <div><div class="small-label run-id">01 / Run A</div><h2>Run A: Legacy</h2><p>First local test configuration</p></div>
+          <span class="status" data-role="status">Idle</span>
+        </div>
+        <div class="run-body">
+          <div class="actions"><button type="button" class="btn start" data-action="start">▶ &nbsp; Start</button><button type="button" class="btn" data-action="clear">Clear</button></div>
+          <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
+          <p class="run-error" data-role="error" role="alert"></p>
+          <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
+          <div class="summary" data-role="summary"><p class="empty">No metadata received yet.</p></div>
+          <div class="section-heading"><h3>Event timeline</h3><span class="event-count" data-role="count">0 EVENTS</span></div>
+          <ol class="timeline" data-role="timeline" aria-label="Run A event timeline"><li class="empty">Events for this run will appear here.</li></ol>
+        </div>
+      </article>
+      <article class="run" data-mode="run_b">
+        <div class="run-head">
+          <div><div class="small-label run-id">02 / Run B</div><h2>Run B: Updated</h2><p>Second local test configuration</p></div>
+          <span class="status" data-role="status">Idle</span>
+        </div>
+        <div class="run-body">
+          <div class="actions"><button type="button" class="btn start" data-action="start">▶ &nbsp; Start</button><button type="button" class="btn" data-action="clear">Clear</button></div>
+          <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
+          <p class="run-error" data-role="error" role="alert"></p>
+          <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
+          <div class="summary" data-role="summary"><p class="empty">No metadata received yet.</p></div>
+          <div class="section-heading"><h3>Event timeline</h3><span class="event-count" data-role="count">0 EVENTS</span></div>
+          <ol class="timeline" data-role="timeline" aria-label="Run B event timeline"><li class="empty">Events for this run will appear here.</li></ol>
+        </div>
+      </article>
+    </section>
+    <div class="legend"><span><i></i> Observed · reported by the lab</span><span class="illustrative"><i></i> Illustrative · explanatory, not an observation</span></div>
+    <p class="footer">This dashboard displays what its local event producer reports; it does not independently verify an exploit.</p>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const notice = document.getElementById("notice");
+      const connection = document.getElementById("connection");
+      const runs = new Map();
+      document.querySelectorAll(".run").forEach((element) => {
+        const run = {
+          element,
+          status: element.querySelector('[data-role="status"]'),
+          summary: element.querySelector('[data-role="summary"]'),
+          timeline: element.querySelector('[data-role="timeline"]'),
+          count: element.querySelector('[data-role="count"]'),
+          error: element.querySelector('[data-role="error"]'),
+          start: element.querySelector('[data-action="start"]'),
+          metadata: Object.create(null),
+          events: 0
+        };
+        const mode = element.dataset.mode;
+        runs.set(mode, run);
+        run.start.addEventListener("click", () => startRun(mode, run));
+        element.querySelector('[data-action="clear"]').addEventListener("click", () => clearRun(run));
+      });
+
+      function setStatus(run, value) {
+        const normalized = value.toLowerCase();
+        const kind = ["running", "completed", "error"].includes(normalized) ? normalized : "";
+        run.status.className = "status" + (kind ? " " + kind : "");
+        run.status.textContent = value;
+      }
+
+      function clearRun(run) {
+        run.metadata = Object.create(null);
+        run.events = 0;
+        run.error.textContent = "";
+        const summaryEmpty = document.createElement("p");
+        summaryEmpty.className = "empty";
+        summaryEmpty.textContent = "No metadata received yet.";
+        run.summary.replaceChildren(summaryEmpty);
+        const timelineEmpty = document.createElement("li");
+        timelineEmpty.className = "empty";
+        timelineEmpty.textContent = "Events for this run will appear here.";
+        run.timeline.replaceChildren(timelineEmpty);
+        run.count.textContent = "0 EVENTS";
+      }
+
+      function displayMetadata(run) {
+        const list = document.createElement("dl");
+        Object.entries(run.metadata).forEach(([key, value]) => {
+          const row = document.createElement("div");
+          row.className = "summary-row";
+          const term = document.createElement("dt");
+          term.textContent = key;
+          const description = document.createElement("dd");
+          description.textContent = typeof value === "string" ? value : JSON.stringify(value);
+          row.append(term, description);
+          list.append(row);
+        });
+        run.summary.replaceChildren(list);
+      }
+
+      function displayEvent(run, event) {
+        if (typeof event.message !== "string" || !event.message) return;
+        const source = event.source === "observed" || event.source === "illustrative" ? event.source : "unclassified";
+        if (run.events === 0) run.timeline.replaceChildren();
+        const item = document.createElement("li");
+        item.className = "event " + source;
+        const top = document.createElement("div");
+        top.className = "event-top";
+        const label = document.createElement("span");
+        label.className = "event-source";
+        label.textContent = source;
+        const time = document.createElement("time");
+        time.textContent = typeof event.timestamp === "string" && event.timestamp ? event.timestamp : "Timestamp unavailable";
+        if (typeof event.timestamp === "string") time.dateTime = event.timestamp;
+        const message = document.createElement("p");
+        message.textContent = event.message;
+        top.append(label, time);
+        item.append(top, message);
+        run.timeline.prepend(item);
+        run.events++;
+        run.count.textContent = run.events + (run.events === 1 ? " EVENT" : " EVENTS");
+      }
+
+      function receiveEvent(event) {
+        const run = runs.get(event.mode);
+        if (!run) {
+          notice.className = "notice error";
+          notice.textContent = "An event was ignored because its mode is not run_a or run_b.";
+          return;
+        }
+        if (!notice.classList.contains("error")) {
+          notice.textContent = "Receiving events from the local JSONL file.";
+        }
+        if (typeof event.status === "string" && event.status) setStatus(run, event.status);
+        if (event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)) {
+          Object.assign(run.metadata, event.metadata);
+          displayMetadata(run);
+        }
+        displayEvent(run, event);
+      }
+
+      async function startRun(mode, run) {
+        run.start.disabled = true;
+        run.error.textContent = "";
+        setStatus(run, "Running");
+        try {
+          const response = await fetch("/run?mode=" + encodeURIComponent(mode), {
+            headers: { "X-Lab-Action": "start" },
+            cache: "no-store"
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Run request failed.");
+          setStatus(run, "Completed");
+        } catch (error) {
+          setStatus(run, "Error");
+          run.error.textContent = error instanceof Error ? error.message : "Run request failed.";
+        } finally {
+          run.start.disabled = false;
+        }
+      }
+
+      const stream = new EventSource("/events");
+      stream.onopen = () => {
+        connection.className = "connection online";
+        connection.textContent = "Event stream connected";
+      };
+      stream.onerror = () => {
+        connection.className = "connection error";
+        connection.textContent = "Event stream disconnected · retrying";
+      };
+      stream.onmessage = (message) => {
+        try {
+          receiveEvent(JSON.parse(message.data));
+        } catch (error) {
+          notice.className = "notice error";
+          notice.textContent = "Could not read an event from the server.";
+        }
+      };
+      stream.addEventListener("stream-error", (message) => {
+        try {
+          const data = JSON.parse(message.data);
+          notice.className = "notice error";
+          notice.textContent = data.error || "The event stream reported an error.";
+        } catch (error) {
+          notice.className = "notice error";
+          notice.textContent = "The event stream reported an unreadable error.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
