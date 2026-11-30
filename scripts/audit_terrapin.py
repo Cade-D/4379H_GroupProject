@@ -30,6 +30,7 @@ class Exchange:
     kex: Optional[str] = None
     directions: dict[str, tuple[str, str]] = field(default_factory=dict)
     newkeys: set[str] = field(default_factory=set)
+    evidence: dict[str, tuple[int, str]] = field(default_factory=dict)
 
 
 def parse_log(lines: TextIO) -> list[Exchange]:
@@ -37,7 +38,7 @@ def parse_log(lines: TextIO) -> list[Exchange]:
     current: Optional[Exchange] = None
     proposal_side: Optional[str] = None
 
-    for line in lines:
+    for line_number, line in enumerate(lines, 1):
         line = line.rstrip("\r\n")
         if (re.match(r"^debug\d+: SSH2_MSG_KEXINIT (?:sent|received)\s*$", line)
                 and current is not None
@@ -63,14 +64,17 @@ def parse_log(lines: TextIO) -> list[Exchange]:
             values = set(algorithms.group(1).split(","))
             if proposal_side == "local client":
                 current.client_kex = values
+                current.evidence["client proposal"] = (line_number, line)
             else:
                 current.server_kex = values
+                current.evidence["server proposal"] = (line_number, line)
             proposal_side = None
             continue
 
         newkeys = NEWKEYS.match(line)
         if newkeys and current is not None:
             current.newkeys.add(newkeys.group(1))
+            current.evidence[f"NEWKEYS {newkeys.group(1)}"] = (line_number, line)
             continue
 
         direction = DIRECTION.match(line)
@@ -85,11 +89,13 @@ def parse_log(lines: TextIO) -> list[Exchange]:
                     current = Exchange()
                     exchanges.append(current)
                 current.directions[name] = (cipher, mac)
+                current.evidence[name] = (line_number, line)
             elif kex:
                 if current.kex is not None:
                     current = Exchange()
                     exchanges.append(current)
                 current.kex = kex.group(1)
+                current.evidence["key exchange algorithm"] = (line_number, line)
             proposal_side = None
 
     return exchanges
@@ -149,15 +155,21 @@ def audit(exchanges: list[Exchange]) -> tuple[str, int]:
 
     if strict is False and vulnerable:
         lines.append("Status: POTENTIALLY VULNERABLE (strict kex absent and an affected cipher/MAC is negotiated)")
-        return "\n".join(lines), 1
-    if strict is None or incomplete:
+        status = 1
+    elif strict is None or incomplete:
         lines.append("Status: INCONCLUSIVE (missing proposals, algorithms, or completed handshake)")
-        return "\n".join(lines), 2
-    if strict:
+        status = 2
+    elif strict:
         lines.append("Status: COMPLIANT for Terrapin (strict kex indicated)")
+        status = 0
     else:
         lines.append("Status: COMPLIANT for Terrapin (no affected cipher/MAC observed)")
-    return "\n".join(lines), 0
+        status = 0
+    lines.append("Evidence (original SSH log lines):")
+    for number, exchange in enumerate(exchanges, 1):
+        for label, (line_number, text) in exchange.evidence.items():
+            lines.append(f"  Exchange {number}, {label}, line {line_number}: {text}")
+    return "\n".join(lines), status
 
 
 def marker_status(algorithms: Optional[set[str]], marker: str) -> str:

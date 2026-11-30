@@ -150,6 +150,58 @@ and 2 for inconclusive or input errors. "Compliant" is limited to this Terrapin
 check; it does not certify the security of the connection or implementation.
 Strict-kex status is inferred from the initial client and server advertisements,
 not independently verified against a packet capture or endpoint configuration.
+The report includes the original proposal, negotiated-algorithm, and NEWKEYS
+lines with their line numbers, so the verdict can be checked against the log.
+
+### Isolated comparison lab
+
+The lab compares OpenSSH 9.5p1 with a patched Alpine OpenSSH client and server,
+and probes both servers with the official
+[Terrapin-Scanner](https://github.com/RUB-NDS/Terrapin-Scanner). It requires
+Python 3.9+, Docker with Linux containers, and network access to build images
+and obtain the scanner. On Windows, run from PowerShell at the repository root:
+
+```powershell
+python .\scripts\run_terrapin_lab.py --output .\terrapin-lab-results
+```
+
+On Linux or macOS, use `python3 scripts/run_terrapin_lab.py --output terrapin-lab-results`.
+The output directory must **not already exist**; use a different name for each
+run. The script creates an internal Docker network with no published ports,
+generates disposable server host keys inside the containers, and removes its
+containers, network, and uniquely tagged patched image afterward. Build cache
+and any pulled scanner or existing artifact images remain. Other users
+with access to the Docker daemon can still access the lab containers.
+
+The four connections force the cipher shown and verify the audit result:
+
+| Client | Server | Cipher | Expected audit |
+| --- | --- | --- | --- |
+| Patched | Patched | ChaCha20-Poly1305 | Compliant: strict kex |
+| Patched | 9.5p1 | ChaCha20-Poly1305 | Potentially vulnerable |
+| 9.5p1 | Patched | ChaCha20-Poly1305 | Potentially vulnerable |
+| Patched | 9.5p1 | AES-256-CTR | Compliant under this check |
+
+Each SSH client completes key exchange but deliberately uses no authentication
+credentials and is denied login. Host key verification is disabled **only for
+these disposable lab connections**. Thus, the experiment does not establish a
+VNC tunnel, test an authenticated session, or execute an attack.
+
+The output contains the full SSH stderr logs, auditor reports, scanner JSON
+for each server, client versions, and Docker image IDs. Logs can contain
+network or connection details; review before sharing. The scanner checks an
+endpoint's advertised support, not the cipher negotiated by a particular
+connection, so its result can differ from the auditor's. The AES-CTR result
+only means it is outside this auditor's specified ChaCha20/CBC-EtM check.
+The patched image and scanner use versioned/tagged images but tags can change;
+the recorded image IDs identify what was actually used.
+
+`tests/fixtures` contains selected lines from real lab captures (OpenSSH 9.7p1
+and 9.5p1), with other log lines omitted. Run the focused regression tests with:
+
+```bash
+python -m unittest discover -s tests -p test_audit_terrapin.py -v
+```
 
 ## Getting Started (scan_util.py)
 

@@ -94,6 +94,19 @@ class AuditTests(unittest.TestCase):
                    0, "Key exchange 2:")
         self.check(exchange("curve25519-sha256", "curve25519-sha256", SAFE, SAFE) + rekey,
                    1, "POTENTIALLY VULNERABLE")
+        self.check(exchange(CLIENT, "curve25519-sha256", AEAD, AEAD)
+                   + exchange("curve25519-sha256", "curve25519-sha256", SAFE, SAFE),
+                   1, "POTENTIALLY VULNERABLE")
+
+    def test_evidence_has_exact_lines_and_distinguishes_missing_proposal(self):
+        log = exchange(CLIENT, "curve25519-sha256", AEAD, SAFE)
+        report = self.check(log, 1, "server proposal, line 5: debug2: KEX algorithms: curve25519-sha256")
+        self.assertIn(f"client proposal, line 2: debug2: KEX algorithms: {CLIENT}", report)
+        self.assertIn(f"client->server, line 8: debug1: kex: client->server cipher: {CHACHA}", report)
+        self.assertIn("NEWKEYS received, line 10: debug1: SSH2_MSG_NEWKEYS received", report)
+        missing = log.replace("debug2: KEX algorithms: curve25519-sha256\n", "")
+        report = self.check(missing, 2, "Server strict-kex marker: unknown")
+        self.assertNotIn("server proposal, line", report)
 
     def test_truncated_rekey_not_combined_with_previous_exchange(self):
         log = exchange(CLIENT, SERVER, SAFE, SAFE) + (
@@ -120,6 +133,18 @@ class AuditTests(unittest.TestCase):
                                     text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("POTENTIALLY VULNERABLE", result.stdout)
+
+    def test_captured_handshakes(self):
+        cases = (
+            ("ssh-patched-patched.log", 0, "Strict kex: active"),
+            ("ssh-patched-legacy.log", 1, "Server strict-kex marker: absent"),
+            ("ssh-legacy-patched.log", 1, "Client strict-kex marker: absent"),
+            ("ssh-patched-legacy-aes-ctr.log", 0, "cipher aes256-ctr"),
+        )
+        for name, status, expected in cases:
+            with self.subTest(name=name):
+                path = Path(__file__).parent / "fixtures" / name
+                self.check(path.read_text(encoding="utf-8"), status, expected)
 
 
 if __name__ == "__main__":
