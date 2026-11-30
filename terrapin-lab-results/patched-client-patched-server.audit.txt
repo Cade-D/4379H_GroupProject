@@ -1,0 +1,15 @@
+Client strict-kex marker: present
+Server strict-kex marker: present
+Strict kex: active (indicated by both initial proposals)
+Key exchange 1: sntrup761x25519-sha512@openssh.com
+  client->server: cipher chacha20-poly1305@openssh.com, MAC <implicit>
+  server->client: cipher chacha20-poly1305@openssh.com, MAC <implicit>
+Status: COMPLIANT for Terrapin (strict kex indicated)
+Evidence (original SSH log lines):
+  Exchange 1, client proposal, line 40: debug2: KEX algorithms: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256,ext-info-c,kex-strict-c-v00@openssh.com
+  Exchange 1, server proposal, line 53: debug2: KEX algorithms: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256,ext-info-s,kex-strict-s-v00@openssh.com
+  Exchange 1, key exchange algorithm, line 66: debug1: kex: algorithm: sntrup761x25519-sha512@openssh.com
+  Exchange 1, server->client, line 68: debug1: kex: server->client cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+  Exchange 1, client->server, line 69: debug1: kex: client->server cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+  Exchange 1, NEWKEYS sent, line 82: debug1: SSH2_MSG_NEWKEYS sent
+  Exchange 1, NEWKEYS received, line 88: debug1: SSH2_MSG_NEWKEYS received

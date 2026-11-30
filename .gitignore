@@ -1,0 +1,15 @@
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Temporary and editor swap files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
