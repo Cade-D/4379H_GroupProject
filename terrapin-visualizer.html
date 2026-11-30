@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrapin | SSH Handshake Visualizer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0e17;
+      --surface: #111825;
+      --surface-2: #151e2d;
+      --line: #273346;
+      --text: #e8edf6;
+      --muted: #91a0b7;
+      --dim: #697b94;
+      --cyan: #66e4dc;
+      --purple: #ae9aff;
+      --amber: #ffcd84;
+      --red: #ff8d8d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% -20%, #1c2943 0%, var(--bg) 57%);
+      color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+    button, input { font: inherit; }
+    button:focus-visible, input:focus-visible + .switch-track { outline: 2px solid var(--cyan); outline-offset: 4px; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    .wrap { max-width: 1280px; margin: auto; padding: 28px 32px 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--cyan); border: 1px solid #32515a; border-radius: 9px; background: #142a30; }
+    .top-note, .eyebrow, .section-label, .counter-label, .column-label, .event-time { color: var(--dim); font-size: 10px; letter-spacing: .14em; font-weight: 750; text-transform: uppercase; }
+    .top-note { color: #8190a8; letter-spacing: .1em; }
+    .intro { margin: 55px 0 30px; max-width: 760px; }
+    .eyebrow { color: var(--cyan); display: flex; align-items: center; gap: 9px; }
+    .eyebrow::before { content: ""; height: 1px; width: 22px; background: var(--cyan); }
+    h1 { font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -.045em; margin: 15px 0 12px; font-weight: 720; }
+    h1 span { color: #9bacc3; }
+    .intro p { color: var(--muted); margin: 0; font-size: 15px; max-width: 650px; }
+    .workspace { border: 1px solid #28364a; border-radius: 16px; overflow: hidden; background: rgba(15, 22, 34, .94); box-shadow: 0 26px 80px #0005; }
+    .toolbar { min-height: 82px; padding: 17px 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--line); background: #141d2b; }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 22px; }
+    .setting { display: flex; align-items: center; gap: 11px; }
+    .setting-copy { display: grid; gap: 1px; }
+    .setting-title { font-weight: 700; font-size: 13px; white-space: nowrap; }
+    .setting-sub { color: var(--muted); font-size: 11px; }
+    .switch { position: relative; display: inline-flex; cursor: pointer; flex: 0 0 auto; }
+    .switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .switch-track { width: 42px; height: 23px; border-radius: 20px; background: #465269; transition: background .2s; }
+    .switch-track::after { content: ""; display: block; width: 17px; height: 17px; margin: 3px; border-radius: 50%; background: white; transition: transform .2s; }
+    .switch input:checked + .switch-track { background: #56d0c5; }
+    .switch input:checked + .switch-track::after { transform: translateX(19px); }
+    .divider { height: 33px; width: 1px; background: var(--line); }
+    .inject { display: flex; align-items: center; gap: 8px; color: #c9d2e0; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .inject input { accent-color: #e6a76c; width: 15px; height: 15px; }
+    .btn { border: 1px solid #39485d; color: #d3ddeb; background: #1a2535; border-radius: 8px; padding: 10px 15px; font-size: 12px; font-weight: 750; white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: #243248; }
+    .btn.primary { color: #0c2123; background: var(--cyan); border-color: var(--cyan); padding-inline: 18px; }
+    .btn.primary:hover:not(:disabled) { background: #92f5ed; }
+    .btn span { margin-left: 8px; font-size: 15px; line-height: 0; }
+    .board { padding: 24px; }
+    .board-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+    .board-title { font-weight: 700; font-size: 13px; }
+    .board-title span { margin-right: 8px; color: var(--cyan); }
+    .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #75859a; }
+    .status.good { color: var(--cyan); }
+    .status.good::before { background: var(--cyan); }
+    .status.bad { color: var(--red); }
+    .status.bad::before { background: var(--red); }
+    .diagram { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.55fr) minmax(170px, 1fr); gap: 12px; }
+    .node, .network { min-height: 270px; border: 1px solid #29374a; border-radius: 11px; background: #141e2c; padding: 18px; }
+    .column-label { display: flex; align-items: center; gap: 7px; color: #8292a9; }
+    .number { color: #63748b; font-variant-numeric: tabular-nums; }
+    .node-content { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 28px; }
+    .icon-box { width: 58px; height: 58px; display: grid; place-items: center; border: 1px solid #354c5a; background: #1b323b; border-radius: 16px; color: var(--cyan); }
+    .server .icon-box { color: var(--purple); border-color: #494064; background: #29233d; }
+    svg { display: block; }
+    .node h2 { font-size: 14px; margin: 12px 0 2px; letter-spacing: -.01em; }
+    .node p { color: var(--muted); font-size: 11px; margin: 0; }
+    .counter { width: 100%; margin-top: 22px; padding: 10px 12px; border: 1px solid #314153; background: #0e1723; border-radius: 8px; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+    .counter-label { letter-spacing: .08em; color: #9aabc0; font-size: 10px; }
+    .counter-label small { display: block; color: var(--dim); font-size: 9px; text-transform: none; letter-spacing: 0; margin-top: 1px; font-weight: 500; }
+    .counter-value { font: 700 25px/1 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .server .counter-value { color: var(--purple); }
+    .network { background: #101927; position: relative; overflow: hidden; }
+    .network-head { display: flex; justify-content: space-between; align-items: center; }
+    .network-tag { color: #879ab1; font-size: 10px; border: 1px solid #344458; border-radius: 4px; padding: 2px 6px; }
+    .path-area { position: relative; height: 158px; display: grid; place-items: center; }
+    .path-line { position: absolute; left: 4%; right: 4%; top: 50%; height: 1px; background: repeating-linear-gradient(to right, #52647a 0 5px, transparent 5px 11px); }
+    .path-dot { position: absolute; top: calc(50% - 3px); width: 7px; height: 7px; border-radius: 50%; background: #73869e; }
+    .path-dot.left { left: 3%; } .path-dot.right { right: 3%; }
+    .interceptor { z-index: 1; background: #202b3b; border: 1px solid #45546a; color: #a5b4c6; border-radius: 9px; padding: 8px; }
+    .interceptor.attack { border-color: #946c45; background: #372b27; color: var(--amber); }
+    .packet { position: absolute; z-index: 2; top: calc(50% - 14px); left: 88%; transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border: 1px solid #4d8991; background: #1b3943; color: #b6fff7; border-radius: 6px; font: 700 9px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; box-shadow: 0 3px 14px #0009; }
+    .packet.attack { background: #473027; border-color: #bd8c55; color: #ffe0ac; }
+    .packet.dropped { background: #44272d; border-color: #a85e68; color: #ffd1d1; }
+    .network-foot { color: #73859c; text-align: center; font-size: 10px; }
+    .message { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 15px 17px; border-radius: 9px; background: #152537; border: 1px solid #2d4d61; }
+    .message.warn { background: #302720; border-color: #75593c; }
+    .message.error { background: #342126; border-color: #82434d; }
+    .message.success { background: #152c2c; border-color: #315d58; }
+    .message-icon { flex: 0 0 auto; color: var(--cyan); font-size: 14px; font-weight: 800; }
+    .message.warn .message-icon { color: var(--amber); }
+    .message.error .message-icon { color: var(--red); }
+    .message strong { display: block; font-size: 12px; }
+    .message p { margin: 3px 0 0; color: #a9bacd; font-size: 12px; }
+    .message.error p { color: #e2b9ba; }
+    .bottom { display: grid; grid-template-columns: 1.25fr 1fr; border-top: 1px solid var(--line); }
+    .panel { padding: 20px 24px 23px; min-width: 0; }
+    .panel + .panel { border-left: 1px solid var(--line); }
+    .panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .panel-heading h3 { margin: 0; font-size: 12px; }
+    .step-count { color: var(--dim); font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .steps { display: flex; gap: 5px; }
+    .step { height: 4px; flex: 1; background: #2a384b; border-radius: 4px; }
+    .step.done { background: var(--cyan); }
+    .step.warning { background: var(--amber); }
+    .step.error { background: var(--red); }
+    .next { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+    .next strong { color: #d4dfed; }
+    .events { list-style: none; padding: 0; margin: 0; max-height: 122px; overflow: auto; }
+    .events li { display: grid; grid-template-columns: 42px 1fr; gap: 10px; padding: 4px 0; color: #b1bed0; font-size: 11px; }
+    .event-time { letter-spacing: .04em; font-size: 10px; padding-top: 2px; }
+    .events .empty { color: var(--dim); display: block; }
+    .footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 20px; color: #8191a7; font-size: 11px; }
+    .footer p { margin: 0; max-width: 860px; }
+    .footer strong { color: #bac6d6; }
+    .footer-tag { color: #62758d; white-space: nowrap; font-size: 10px; font-weight: 750; letter-spacing: .1em; }
+    @media (max-width: 900px) {
+      .toolbar, .toolbar-left { flex-wrap: wrap; }
+      .toolbar-right { margin-left: auto; }
+      .diagram { grid-template-columns: minmax(135px, 1fr) minmax(170px, 1.15fr) minmax(135px, 1fr); gap: 7px; }
+      .node, .network { padding: 13px; }
+    }
+    @media (max-width: 620px) {
+      .wrap { padding: 20px 15px 32px; }
+      .intro { margin: 40px 0 25px; }
+      .top-note { display: none; }
+      .toolbar { padding: 16px; }
+      .toolbar-left, .toolbar-right { width: 100%; justify-content: space-between; gap: 10px; }
+      .toolbar-left .divider { display: none; }
+      .board { padding: 16px; }
+      .diagram { grid-template-columns: 1fr 1fr; }
+      .node, .network { min-height: 0; }
+      .node-content { margin-top: 15px; }
+      .counter { margin-top: 15px; }
+      .network { grid-row: 2; grid-column: 1 / -1; }
+      .path-area { height: 100px; }
+      .bottom { grid-template-columns: 1fr; }
+      .panel { padding: 17px; }
+      .panel + .panel { border-left: 0; border-top: 1px solid var(--line); }
+      .footer { display: block; }
+      .footer-tag { display: block; margin-top: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⌁</span> PROTOCOL LAB <span style="color:#53657d">/</span> SSH</div>
+      <div class="top-note">INTERACTIVE FIELD GUIDE &nbsp; / &nbsp; 01</div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">CVE-2023-48795 &nbsp;·&nbsp; TERRAPIN</div>
+      <h1>A closer look at <span>the handshake.</span></h1>
+      <p>Follow a packet through an SSH connection and see how strict key exchange protects the beginning of an encrypted session.</p>
+    </section>
+
+    <section class="workspace" aria-label="SSH handshake simulation">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="setting">
+            <label class="switch" title="Toggle strict key exchange">
+              <input id="strict" type="checkbox" role="switch" aria-label="Strict KEX Enabled (OpenSSH 9.6+)">
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+            <div class="setting-copy">
+              <span class="setting-title" id="mode-label">Legacy KEX</span>
+              <span class="setting-sub" id="mode-detail">OpenSSH 9.5 · strict KEX off</span>
+            </div>
+          </div>
+          <div class="divider" aria-hidden="true"></div>
+          <label class="inject"><input type="checkbox" id="inject" checked> Inject unexpected IGNORE</label>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn" id="reset" type="button">Reset</button>
+          <button class="btn primary" id="next" type="button">Step Forward <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+
+      <div class="board">
+        <div class="board-heading">
+          <div class="board-title"><span aria-hidden="true">●</span> Connection overview</div>
+          <div id="status" class="status">Ready to begin</div>
+        </div>
+        <div class="diagram">
+          <article class="node client">
+            <div class="column-label"><span class="number">01</span> SSH Client</div>
+            <div class="node-content">
+              <div class="icon-box" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 8l2 2-2 2m4 0h3"/></svg>
+              </div>
+              <h2>SSH Client</h2>
+              <p>Receives server packets</p>
+              <div class="counter"><div class="counter-label">Client Seq #<small>next receive · server → client</small></div><div class="counter-value" id="client-seq">0</div></div>
+            </div>
+          </article>
+          <article class="network">
+            <div class="network-head"><div class="column-label"><span class="number">02</span> Network Path</div><span class="network-tag">IN TRANSIT</span></div>
+            <div class="path-area" id="path-area" aria-hidden="true">
+              <div class="path-line"></div><span class="path-dot left"></span><span class="path-dot right"></span>
+              <div class="interceptor" id="interceptor">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8v8l9 5 9-5V8l-9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
+              </div>
+            </div>
+            <div class="network-foot">Illustrative on-path observer / attacker</div>
+          </article>
+          <article class="node server">
+            <div class="column-label"><span class="number">03</span> SSH Server</div>
+            <div class="node-content">
+              <div class="icon-box" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h5M12 17.5h5"/></svg>
+              </div>
+              <h2>SSH Server</h2>
+              <p>Sends server packets</p>
+              <div class="counter"><div class="counter-label">Server Seq #<small>next send · server → client</small></div><div class="counter-value" id="server-seq">0</div></div>
+            </div>
+          </article>
+        </div>
+        <div class="message" id="message" role="status" aria-live="polite">
+          <div class="message-icon" aria-hidden="true">✦</div>
+          <div><strong id="message-title">Ready when you are</strong><p id="message-body">Choose a mode and step through the connection. The highlighted path follows server-to-client sequence numbers.</p></div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <section class="panel" aria-label="Handshake progress">
+          <div class="panel-heading"><h3>Handshake progress</h3><span class="step-count" id="step-count">00 / 06</span></div>
+          <div class="steps" id="steps" aria-hidden="true"></div>
+          <p class="next" id="next-label">Next up: <strong>KEXINIT</strong></p>
+        </section>
+        <section class="panel" aria-label="Event log">
+          <div class="panel-heading"><h3>Event log</h3><span class="section-label">LATEST FIRST</span></div>
+          <ol class="events" id="events" aria-live="polite"><li class="empty">Packet events will appear here.</li></ol>
+        </section>
+      </div>
+    </section>
+    <footer class="footer">
+      <p><strong>A teaching model, not a live attack.</strong> Counters show only the next server → client sequence number; other handshake packets and the opposite direction are omitted. The attack illustration assumes an affected cipher and an on-path attacker. Encryption does not imply protection from every protocol flaw.</p>
+      <span class="footer-tag">SSH TRANSPORT / VNC</span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      const strict = document.getElementById("strict");
+      const inject = document.getElementById("inject");
+      const next = document.getElementById("next");
+      const reset = document.getElementById("reset");
+      const elements = {
+        client: document.getElementById("client-seq"),
+        server: document.getElementById("server-seq"),
+        mode: document.getElementById("mode-label"),
+        modeDetail: document.getElementById("mode-detail"),
+        status: document.getElementById("status"),
+        title: document.getElementById("message-title"),
+        body: document.getElementById("message-body"),
+        message: document.getElementById("message"),
+        interceptor: document.getElementById("interceptor"),
+        path: document.getElementById("path-area"),
+        events: document.getElementById("events"),
+        steps: document.getElementById("steps"),
+        stepCount: document.getElementById("step-count"),
+        nextLabel: document.getElementById("next-label")
+      };
+      const names = {
+        kex: "KEXINIT",
+        ignore: "SSH2_MSG_IGNORE",
+        newkeys: "NEWKEYS",
+        ext: "SSH2_MSG_EXT_INFO",
+        auth: "User Auth",
+        vnc: "Tunneled VNC Stream (Encrypted)"
+      };
+      let state;
+
+      function resetSimulation() {
+        const order = ["kex", ...(inject.checked ? ["ignore"] : []), "newkeys", "ext", "auth", "vnc"];
+        state = { client: 0, server: 0, index: 0, order, terminated: false, dropped: false, events: [] };
+        elements.mode.textContent = strict.checked ? "Strict KEX Enabled" : "Legacy KEX";
+        elements.modeDetail.textContent = strict.checked ? "OpenSSH 9.6+ · strict KEX on" : "OpenSSH 9.5 · strict KEX off";
+        elements.interceptor.classList.remove("attack");
+        elements.status.className = "status";
+        elements.status.textContent = "Ready to begin";
+        showMessage("", "Ready when you are", "Choose a mode and step through the connection. The highlighted path follows server-to-client sequence numbers.");
+        render();
+      }
+
+      function showMessage(kind, title, body) {
+        elements.message.className = "message" + (kind ? " " + kind : "");
+        elements.title.textContent = title;
+        elements.body.textContent = body;
+      }
+
+      function render() {
+        elements.client.textContent = state.client;
+        elements.server.textContent = state.server;
+        elements.stepCount.textContent = String(state.index).padStart(2, "0") + " / " + String(state.order.length).padStart(2, "0");
+        elements.steps.replaceChildren(...state.order.map((_, index) => {
+          const bar = document.createElement("span");
+          bar.className = "step" + (index < state.index ? (state.terminated && index === state.index - 1 ? " error" : " done") : "");
+          return bar;
+        }));
+        elements.events.replaceChildren();
+        if (!state.events.length) {
+          const empty = document.createElement("li");
+          empty.className = "empty";
+          empty.textContent = "Packet events will appear here.";
+          elements.events.append(empty);
+        }
+        state.events.slice().reverse().forEach((event) => {
+          const row = document.createElement("li");
+          const number = document.createElement("span");
+          number.className = "event-time";
+          number.textContent = event.number;
+          const text = document.createElement("span");
+          text.textContent = event.text;
+          row.append(number, text);
+          elements.events.append(row);
+        });
+        const done = state.terminated || state.index === state.order.length;
+        elements.nextLabel.replaceChildren();
+        if (state.terminated) {
+          elements.nextLabel.textContent = "Connection stopped. Reset to try another scenario.";
+        } else if (done) {
+          elements.nextLabel.textContent = "Simulation complete. Reset to try another scenario.";
+        } else {
+          elements.nextLabel.append("Next up: ");
+          const label = document.createElement("strong");
+          label.textContent = names[state.order[state.index]];
+          elements.nextLabel.append(label);
+        }
+        next.disabled = done;
+      }
+
+      function animatePacket(label, kind, from, to) {
+        const packet = document.createElement("div");
+        packet.className = "packet" + (kind ? " " + kind : "");
+        packet.textContent = label;
+        elements.path.append(packet);
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const animation = packet.animate(
+          [{ left: from + "%", opacity: 0 }, { opacity: 1, offset: .15 }, { left: to + "%", opacity: 1 }],
+          { duration: reduced ? 1 : 700, easing: "ease-in-out", fill: "forwards" }
+        );
+        return animation.finished.then(() => packet.remove());
+      }
+
+      async function advance() {
+        if (next.disabled) return;
+        const step = state.order[state.index];
+        const attacked = inject.checked && !strict.checked;
+        next.disabled = reset.disabled = strict.disabled = inject.disabled = true;
+        const dropping = step === "ext" && attacked;
+        if (step === "ignore" || dropping) elements.interceptor.classList.add("attack");
+        await animatePacket(
+          step === "vnc" ? "VNC · ENCRYPTED" : step === "auth" ? "USERAUTH_SUCCESS" : names[step],
+          step === "ignore" ? "attack" : dropping ? "dropped" : "",
+          step === "ignore" ? 50 : 88,
+          dropping ? 50 : 12
+        );
+
+        switch (step) {
+          case "kex":
+            state.client++; state.server++;
+            showMessage("", "KEXINIT · Negotiating algorithms", "The server's proposal reaches the client. Both tracked counters advance; other key-exchange messages are omitted.");
+            break;
+          case "ignore":
+            if (strict.checked) {
+              state.terminated = true;
+              showMessage("error", "Connection Terminated: Protocol Violation", "Strict KEX rejects the unexpected SSH2_MSG_IGNORE before NEWKEYS. No encrypted session or VNC tunnel is established.");
+              elements.status.className = "status bad";
+              elements.status.textContent = "Connection terminated";
+            } else {
+              state.client++;
+              showMessage("warn", "An extra packet shifts the client counter", "The attacker injects an unencrypted SSH2_MSG_IGNORE toward the client. The client advances its receive counter; the server never sent it.");
+            }
+            break;
+          case "newkeys":
+            state.client++; state.server++;
+            if (strict.checked) {
+              state.client = state.server = 0;
+              showMessage("success", "NEWKEYS · Sequence counters reset", "With strict KEX, the sending and receiving counters reset to 0 as the new keys take effect.");
+            } else {
+              showMessage("", "NEWKEYS · Encryption begins", "Legacy KEX carries the counters across NEWKEYS. Any earlier offset persists into the encrypted transport.");
+            }
+            break;
+          case "ext":
+            state.server++;
+            if (dropping) {
+              state.dropped = true;
+              showMessage("warn", "SSH2_MSG_EXT_INFO dropped", "The server advances, but the client never receives this encrypted packet. The earlier injected packet offsets the deletion, so the next sequence numbers match.");
+            } else {
+              state.client++;
+              showMessage("success", "SSH2_MSG_EXT_INFO delivered", "The encrypted extension information reaches the client. Both tracked counters advance together.");
+            }
+            break;
+          case "auth":
+            state.client++; state.server++;
+            showMessage("", "User authentication · Simplified", "The client authenticates; the illustrated server-to-client USERAUTH_SUCCESS is received with matching sequence numbers.");
+            break;
+          case "vnc":
+            state.client++; state.server++;
+            elements.status.className = "status good";
+            elements.status.textContent = "Encrypted tunnel established";
+            showMessage(state.dropped ? "warn" : "success", "Tunneled VNC Stream (Encrypted)", state.dropped
+              ? "The SSH transport remains encrypted, but extension information was removed in this illustrative legacy scenario. This does not by itself demonstrate VNC compromise."
+              : "VNC traffic is carried inside the encrypted SSH transport. This illustration does not assess VNC authentication or application security.");
+            break;
+        }
+        state.index++;
+        state.events.push({ number: String(state.index).padStart(2, "0"), text: elements.title.textContent });
+        reset.disabled = strict.disabled = inject.disabled = false;
+        render();
+      }
+
+      next.addEventListener("click", advance);
+      reset.addEventListener("click", resetSimulation);
+      strict.addEventListener("change", resetSimulation);
+      inject.addEventListener("change", resetSimulation);
+      resetSimulation();
+    })();
+  </script>
+</body>
+</html>

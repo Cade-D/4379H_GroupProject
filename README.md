@@ -107,6 +107,19 @@ $ pocs/build.sh
   - _Execution:_ The attack is automatic.
   - _Results:_ The script will conclude by opening a set of seven files in `less`. Refer to the results of (E2a) for a list of files opened. Navigate to the first file. The diff will indicate successful authentication for the victim (unmodified connection) and attacker (tampered connection), respectively. Afterward, navigate to the second file and examine the output of each client connection at the end of the file. In the unmodified connection, the server will respond with the username victim, while in the attacked connection, the server will respond with the username attacker. This proves (C4).
 
+## Interactive handshake visualizer
+
+Open [terrapin-visualizer.html](./terrapin-visualizer.html) in a browser to
+step through a simplified SSH handshake and encrypted VNC tunnel. It runs
+locally without Docker, external libraries, or network access.
+
+The default legacy scenario shows an injected IGNORE and a dropped EXT_INFO.
+Enable strict KEX to see the unexpected packet rejected, or uncheck the
+injection to see a clean strict-KEX handshake and the NEWKEYS counter reset.
+Changing either setting resets the simulation. The displayed counters model
+only server-to-client packets; omitted packets and the other direction make
+the numbers illustrative, not a packet capture or a live attack.
+
 ## Audit an SSH connection for Terrapin
 
 The offline auditor reads an OpenSSH client `ssh -vvv` stderr log and checks the
