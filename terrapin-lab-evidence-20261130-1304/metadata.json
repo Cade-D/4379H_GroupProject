@@ -1,0 +1,8 @@
+{
+  "terrapin-artifacts/openssh-server:9.5p1": "sha256:4f09d93232d3360efa2f2649bdbe85b9e1866783e499331efa94f032d9f37105",
+  "terrapin-artifacts/openssh-client:9.5p1": "sha256:9685e2807c3ea0a19ed25a2b07fe80824c68370377510c420e4d24b8d2825ae3",
+  "terrapin-audit-lab-patched:42636e8d5ebd": "sha256:6c3cc9f5dc9b03a6af5b2849d1f3a40b9767e8be1e251e562ce576e49f561cef",
+  "ghcr.io/rub-nds/terrapin-scanner:latest": "sha256:7ec5720943f50b0574331e0678991dcc568882eb155374277c216438de905b9d",
+  "patched_client_version": "OpenSSH_9.7p1, OpenSSL 3.3.7 7 Apr 2026",
+  "legacy_client_version": "OpenSSH_9.5p1, OpenSSL 1.1.1w  11 Sep 2023"
+}

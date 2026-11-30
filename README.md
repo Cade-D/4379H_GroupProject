@@ -8,6 +8,77 @@ The code in this repository contains, among other artifacts, proof-of-concept at
 - [CVE-2023-46445](https://nvd.nist.gov/vuln/detail/CVE-2023-46445) (AsyncSSH rogue extension negotiation)
 - [CVE-2023-46446](https://nvd.nist.gov/vuln/detail/CVE-2023-46446) (AsyncSSH rogue session attack)
 
+----------------- CS 4379H Group 2 Section ---------------------
+  
+  - Prior Research Paper: https://www.ndss-symposium.org/wp-content/uploads/2017/09/transcript-collision-attacks-breaking-authentication-tls-ike-ssh.pdf
+  - Paper that builds off of the paper we used: https://dl.acm.org/doi/epdf/10.1145/3730567.3764475
+
+  To run Cade's Code that tests patched SSH version 9.6:
+
+1. Clone the repository and checkout `cade_branch2`.
+2. Download OpenSSH 9.6p1:
+   ```bash
+   curl -o impl/openssh/source/openssh-9.6p1.tar.gz \
+     https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.6p1.tar.gz
+   ```
+3. Build Docker images by running `bash impl/build.sh` and `bash pocs/build.sh`.
+4. When running all tests, you will be prompted to select a client version, server version, and variant:
+   - **Unpatched client:** choose `2`
+   - **Patched client:** choose `3`
+   - **Unpatched server:** choose `1` or `2`
+   - **Patched server:** choose `3`
+   - **Variant:** choose `1`
+5. Run the tests:
+   - **Sequence Number Manipulation:** `bash scripts/test-ext-sqn-manipulation.sh`
+   - **Extension Downgrade:** `bash scripts/test-ext-downgrade.sh`
+   - **Strict Kex (Cade's attack):** `bash scripts/test-strict-kex-downgrade.sh`
+
+
+  To run Gavin's Code that tests different servers and clients involving this exploit:
+
+1. Clone the repository and checkout `gavin_branch`.
+2. Ensure Docker is running and ports `2200` and `2201` are free
+3. Run the automated `strict-kex` and non-OpenSSH server suite (this automatically builds all required base, patched, and Dropbear/libssh server Docker images and executes all 12 `RcvIncrease` pairings with no prompts):
+   ```bash
+   bash scripts/test-strict-kex-extension.sh
+   ```
+
+  To run Connor's code exploring Terrapin's implications for VNC over SSH:
+
+1. Clone the repository and checkout `feature/terrapin-ssh-log-audit`:
+   ```bash
+   git switch feature/terrapin-ssh-log-audit
+   ```
+   Run the following commands from the repository root. The tools require Python 3.9 or later; the comparison lab also requires Docker with Linux containers and internet access to build or obtain its images.
+2. Run the isolated comparison lab:
+   ```bash
+   python3 scripts/run_terrapin_lab.py --output terrapin-lab-results
+   ```
+   On Windows PowerShell, use `python .\scripts\run_terrapin_lab.py --output .\terrapin-lab-results`. The output directory must not already exist; choose a different name for each run. The lab runs the official Terrapin scanner against both servers and audits four captured SSH handshakes:
+
+   | Client | Server | Forced cipher | Expected audit result |
+   | --- | --- | --- | --- |
+   | Patched | Patched | ChaCha20-Poly1305 | Compliant: strict KEX indicated |
+   | Patched | OpenSSH 9.5p1 | ChaCha20-Poly1305 | Potentially vulnerable |
+   | OpenSSH 9.5p1 | Patched | ChaCha20-Poly1305 | Potentially vulnerable |
+   | Patched | OpenSSH 9.5p1 | AES-256-CTR | Compliant under this check |
+
+   The output directory contains SSH debug logs, audit reports, scanner results, and image and client-version metadata. The scanner reports server support; the auditor evaluates a connection's negotiated algorithms, so their results can differ. The lab uses an internal Docker network without published ports and cleans up its own containers, network, and patched image.
+3. Audit an existing OpenSSH `ssh -vvv` stderr log, including one from a VNC-carrying SSH connection:
+   ```bash
+   python3 scripts/audit_terrapin.py path/to/ssh-debug.log
+   ```
+   On Windows PowerShell, use `python .\scripts\audit_terrapin.py .\path\to\ssh-debug.log`. Capture the log from the start of one authorized connection. The report shows the initial strict-KEX markers from both sides, negotiated ciphers and MACs in both directions, and original evidence lines. It also checks visible rekeys without letting them override the initial strict-KEX status. Exit codes are `0` for compliant under this check, `1` for potentially vulnerable, and `2` for inconclusive or input errors. Debug logs may contain sensitive connection details.
+4. Open `terrapin-visualizer.html` in a browser to step through an illustrative legacy or strict-KEX handshake and an encrypted VNC tunnel. To open the separate local event dashboard, run:
+   ```bash
+   python3 dashboard/server.py
+   ```
+   On Windows PowerShell, use `python .\dashboard\server.py`. Open `http://127.0.0.1:8765/` and stop the server with Ctrl+C. The dashboard can display events supplied in `dashboard/events.jsonl`, but its Start buttons are not connected to the lab and currently return an error.
+
+This branch **does not execute a VNC exploit or establish a VNC tunnel in the lab**. The visualizer is a simplified model, not a live attack or packet capture. The lab tests SSH negotiation without authenticating, and a potentially vulnerable audit result does not prove that an attack succeeded or that VNC traffic was decrypted. See the [branch's lab tools guide](https://github.com/Cade-D/4379H_GroupProject/blob/feature/terrapin-ssh-log-audit/docs/lab-tools.md) for capture instructions, dashboard event format, and limitations.
+
+----------------- CS 4379H Group 2 Section End -----------------
+
 ## Description & Requirements
 
 All PoCs and scripts contained within these artifacts are designed to be run inside of Docker containers. As such, ensure that you have a recent
