@@ -187,6 +187,7 @@
       "use strict";
       const notice = document.getElementById("notice");
       const connection = document.getElementById("connection");
+      // Keep each run's rendered data separate while sharing one SSE stream.
       const runs = new Map();
       document.querySelectorAll(".run").forEach((element) => {
         const run = {
@@ -214,6 +215,8 @@
       }
 
       function clearRun(run) {
+        // Clear only the browser's view; this does not remove JSONL records
+        // or reset the stream's resume position.
         run.metadata = Object.create(null);
         run.events = 0;
         run.error.textContent = "";
@@ -229,6 +232,7 @@
       }
 
       function displayMetadata(run) {
+        // Use textContent for event data so log text is never interpreted as HTML.
         const list = document.createElement("dl");
         Object.entries(run.metadata).forEach(([key, value]) => {
           const row = document.createElement("div");
@@ -245,6 +249,7 @@
 
       function displayEvent(run, event) {
         if (typeof event.message !== "string" || !event.message) return;
+        // Unknown sources remain visibly unclassified, not "observed".
         const source = event.source === "observed" || event.source === "illustrative" ? event.source : "unclassified";
         if (run.events === 0) run.timeline.replaceChildren();
         const item = document.createElement("li");
@@ -267,6 +272,7 @@
       }
 
       function receiveEvent(event) {
+        // One event may update status, merge metadata, and add a timeline entry.
         const run = runs.get(event.mode);
         if (!run) {
           notice.className = "notice error";
@@ -289,6 +295,8 @@
         run.error.textContent = "";
         setStatus(run, "Running");
         try {
+          // The server checks this header and the request origin before
+          // invoking its currently unconfigured lab hook.
           const response = await fetch("/run?mode=" + encodeURIComponent(mode), {
             headers: { "X-Lab-Action": "start" },
             cache: "no-store"
@@ -304,6 +312,8 @@
         }
       }
 
+      // EventSource reconnects automatically and supplies the last event ID,
+      // allowing the server to resume reading the current file.
       const stream = new EventSource("/events");
       stream.onopen = () => {
         connection.className = "connection online";

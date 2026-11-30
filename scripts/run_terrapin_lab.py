@@ -20,6 +20,7 @@ SCANNER = "ghcr.io/rub-nds/terrapin-scanner:latest"
 
 
 def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    """Run Docker without a shell and expose failures unless explicitly probed."""
     result = subprocess.run(["docker", *args], capture_output=True, text=True, encoding="utf-8")
     if check and result.returncode:
         raise RuntimeError(f"docker {' '.join(args)} failed:\n{result.stderr.strip()}")
@@ -27,6 +28,7 @@ def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 def ensure_image(image: str, *build_args: str) -> None:
+    """Build a legacy OpenSSH image only when its expected tag is absent."""
     if docker("image", "inspect", image, check=False).returncode:
         print(f"Building {image}...", flush=True)
         docker("build", *build_args, "-t", image, str(ROOT / "impl" / "openssh"))
@@ -38,6 +40,8 @@ def main() -> int:
                         help="new directory for logs and reports (must not already exist)")
     args = parser.parse_args()
     containers: list[str] = []
+    # Per-run names allow this lab to clean up its own network and image
+    # without removing another run's resources.
     run_id = uuid.uuid4().hex[:12]
     network = f"terrapin-audit-{run_id}"
     patched = f"terrapin-audit-lab-patched:{run_id}"
@@ -55,9 +59,13 @@ def main() -> int:
             print(f"Pulling {SCANNER}...", flush=True)
             docker("pull", SCANNER)
 
+        # No host ports are published; SSH services communicate inside this
+        # internal Docker network only.
         docker("network", "create", "--internal", network)
         network_created = True
         for alias, image, options, extra in (
+            # Generate an ephemeral host key instead of relying on the
+            # historical artifact's bundled key.
             ("legacy", OLD_SERVER, ("--entrypoint", "/bin/sh"),
              ("-c", '/install/bin/ssh-keygen -q -t ed25519 -N "" -f /tmp/lab_host_key'
               ' && exec /install/sbin/sshd -D -e -p 22 -h /tmp/lab_host_key')),
@@ -67,6 +75,8 @@ def main() -> int:
                             *options, image, *extra)
             containers.append(result.stdout.strip())
 
+        # Record image IDs and actual client versions because image tags can
+        # change between runs.
         metadata = {}
         for image in (OLD_SERVER, OLD_CLIENT, patched, SCANNER):
             metadata[image] = docker("image", "inspect", "--format", "{{.Id}}", image).stdout.strip()
@@ -81,6 +91,7 @@ def main() -> int:
 
         for server in ("legacy", "patched"):
             print(f"Scanning {server} server...", flush=True)
+            # A newly started sshd may not yet be accepting connections.
             for attempt in range(10):
                 result = docker("run", "--rm", "--network", network, SCANNER,
                                 "--connect", f"{server}:22", "--json", check=False)
@@ -105,6 +116,8 @@ def main() -> int:
                     or scan.get("Vulnerable") is not (not expected_strict)):
                 raise RuntimeError(f"Unexpected scanner result for {server}; inspect scanner-{server}.json")
 
+        # Compare both patched/legacy directions and a safe-cipher control.
+        # The scanner checks endpoint support; the auditor checks negotiation.
         cases = (
             ("patched-client-patched-server", patched, "/usr/bin/ssh", "patched",
              "chacha20-poly1305@openssh.com", 0),
@@ -117,6 +130,8 @@ def main() -> int:
         )
         for name, image, entrypoint, server, cipher, expected in cases:
             print(f"Capturing {name}...", flush=True)
+            # Authentication is deliberately denied after key exchange.
+            # Host-key verification is disabled only for these disposable peers.
             result = docker("run", "--rm", "--network", network, "--entrypoint", entrypoint,
                             image, "-F", "/dev/null", "-vvv", "-c", cipher,
                             "-o", "BatchMode=yes", "-o", "PreferredAuthentications=none",
@@ -127,6 +142,8 @@ def main() -> int:
             exchanges = parse_log(StringIO(log))
             report, status = audit(exchanges)
             (args.output / f"{name}.audit.txt").write_text(report + "\n", encoding="utf-8")
+            # A denied login is expected, but it does not by itself prove
+            # that the intended handshake or cipher was observed.
             if (result.returncode != 255 or "Permission denied" not in log or status != expected
                     or not exchanges or len(exchanges[0].directions) != 2
                     or any(value[0] != cipher for value in exchanges[0].directions.values())):
@@ -141,6 +158,8 @@ def main() -> int:
         print(f"Lab failed: {error}", file=sys.stderr)
         return 1
     finally:
+        # Only resources created by this invocation are removed; cached legacy
+        # and scanner images and the result directory remain available.
         cleanup_failed = False
         for container in containers:
             result = docker("rm", "-f", container, check=False)

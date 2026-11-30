@@ -23,22 +23,29 @@ def run_lab(mode: str) -> None:
 
 
 def reject_nonfinite(value: str) -> None:
+    """Reject Python's nonstandard NaN/Infinity JSON extensions."""
     raise ValueError(f"{value} is not valid JSON")
 
 
 class DashboardServer(ThreadingHTTPServer):
+    """Serve long-lived event streams and run requests on separate threads."""
+
     daemon_threads = True
 
     def __init__(self, address: tuple[str, int], events_path: Path):
         super().__init__(address, DashboardHandler)
         self.events_path = events_path
+        # Prevent duplicate runs of the same mode without blocking the other.
         self.run_locks = {mode: threading.Lock() for mode in MODES}
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
+    """Route the local dashboard, fixed-mode run requests, and SSE connections."""
+
     server: DashboardServer
 
     def do_GET(self) -> None:
+        # Reject alternate Host names, including DNS-rebinding attempts.
         host = f"127.0.0.1:{self.server.server_port}"
         if self.headers.get("Host") != host:
             self.send_error(403, "Invalid host")
@@ -81,6 +88,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def start_run(self, query: str, host: str) -> None:
+        # A custom header and browser origin checks restrict cross-site
+        # requests; they are not authentication against local processes.
         origin = self.headers.get("Origin")
         fetch_site = self.headers.get("Sec-Fetch-Site")
         if (self.headers.get("X-Lab-Action") != "start"
@@ -99,6 +108,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(409, {"error": "This run is already in progress."})
             return
         try:
+            # The hook is intentionally unconfigured and executes synchronously
+            # on this request thread. The SSE thread can continue streaming.
             run_lab(mode)
         except NotImplementedError as error:
             self.send_json(501, {"error": str(error)})
@@ -111,6 +122,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             lock.release()
 
     def stream_events(self) -> None:
+        """Replay complete JSONL records, then follow appended records."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache, no-store")
@@ -119,6 +131,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         identity = None
         offset = 0
+        # Event IDs carry file identity and byte offset so browser reconnects
+        # can resume without replaying records from the same file.
         previous = self.headers.get("Last-Event-ID", "")
         try:
             previous_identity, previous_offset = previous.rsplit(":", 1)
@@ -134,11 +148,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     with self.server.events_path.open("rb") as events:
                         stat = os.fstat(events.fileno())
                         current_identity = f"{stat.st_dev:x}-{stat.st_ino:x}"
+                        # Start over when a different file appears or the
+                        # current file shrinks below the saved offset.
                         if current_identity != identity or stat.st_size < offset:
                             identity, offset = current_identity, 0
                         events.seek(offset)
                         while True:
                             line = events.readline()
+                            # Leave the offset unchanged until the producer
+                            # finishes a record with a newline.
                             if not line.endswith(b"\n"):
                                 break
                             offset = events.tell()
@@ -148,6 +166,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                 if not isinstance(value, dict):
                                     raise ValueError("JSON event must be an object")
                             except (UnicodeError, json.JSONDecodeError, ValueError) as error:
+                                # Send an error with the consumed offset so an
+                                # invalid line does not block later records.
                                 self.log_error("Invalid event at byte %s: %s", offset, error)
                                 self.write_event("stream-error", event_id,
                                                  {"error": f"Invalid JSON event ending at byte {offset}."})
@@ -157,6 +177,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     raise
                 except FileNotFoundError:
+                    # The writer may create the event file after the browser
+                    # connects; poll until it appears.
                     identity, offset = None, 0
                     last_error = None
                 except OSError as error:
@@ -165,6 +187,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         self.write_event("stream-error", None, {"error": "Cannot read events file; check server log."})
                         last_error = str(error)
                 now = time.monotonic()
+                # SSE comments keep an idle connection alive without creating
+                # a dashboard event.
                 if now - last_keepalive >= 10:
                     self.wfile.write(b": keepalive\n\n")
                     self.wfile.flush()
@@ -174,6 +198,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
     def write_event(self, kind: Optional[str], event_id: Optional[str], value: dict) -> None:
+        """Encode one SSE frame; a blank line terminates the frame."""
         fields = []
         if kind:
             fields.append(f"event: {kind}")

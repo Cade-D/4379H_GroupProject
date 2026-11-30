@@ -8,8 +8,11 @@ import sys
 from typing import Optional, TextIO
 
 
+# Strict KEX is indicated only when the initial client and server proposals
+# contain their respective markers; neither marker is a negotiated KEX name.
 CLIENT_STRICT = "kex-strict-c-v00@openssh.com"
 SERVER_STRICT = "kex-strict-s-v00@openssh.com"
+# These expressions match OpenSSH client debug output, not raw SSH packets.
 PROPOSAL = re.compile(r"^debug\d+: (local client|peer server) KEXINIT proposal\s*$")
 KEX_ALGORITHMS = re.compile(r"^debug\d+: KEX algorithms:\s*(\S+)\s*$")
 DIRECTION = re.compile(
@@ -25,6 +28,12 @@ DIRECTIONS = ("client->server", "server->client")
 
 @dataclass
 class Exchange:
+    """Parsed evidence for one initial key exchange or later rekey.
+
+    None distinguishes an unobserved proposal from an observed proposal that
+    lacks a strict-KEX marker. Evidence retains the original line and number.
+    """
+
     client_kex: Optional[set[str]] = None
     server_kex: Optional[set[str]] = None
     kex: Optional[str] = None
@@ -34,12 +43,15 @@ class Exchange:
 
 
 def parse_log(lines: TextIO) -> list[Exchange]:
+    """Group SSH debug lines into exchanges without merging incomplete rekeys."""
     exchanges: list[Exchange] = []
     current: Optional[Exchange] = None
     proposal_side: Optional[str] = None
 
     for line_number, line in enumerate(lines, 1):
         line = line.rstrip("\r\n")
+        # A new KEXINIT following negotiated directions starts a rekey, even if
+        # the log ends before its proposal or NEWKEYS messages appear.
         if (re.match(r"^debug\d+: SSH2_MSG_KEXINIT (?:sent|received)\s*$", line)
                 and current is not None
                 and len(current.directions) == len(DIRECTIONS)):
@@ -61,6 +73,8 @@ def parse_log(lines: TextIO) -> list[Exchange]:
 
         algorithms = KEX_ALGORITHMS.match(line)
         if algorithms and current is not None and proposal_side:
+            # The preceding proposal header identifies which
+            # endpoint's algorithm list is being printed.
             values = set(algorithms.group(1).split(","))
             if proposal_side == "local client":
                 current.client_kex = values
@@ -85,6 +99,8 @@ def parse_log(lines: TextIO) -> list[Exchange]:
                 exchanges.append(current)
             if direction:
                 name, cipher, mac = direction.groups()
+                # A repeated negotiated direction or KEX name marks another
+                # exchange when its proposal headers were not captured.
                 if name in current.directions:
                     current = Exchange()
                     exchanges.append(current)
@@ -102,6 +118,7 @@ def parse_log(lines: TextIO) -> list[Exchange]:
 
 
 def strict_status(exchange: Exchange) -> Optional[bool]:
+    """Return True for both markers, False for a known absence, else None."""
     client = exchange.client_kex
     server = exchange.server_kex
     if (client is not None and CLIENT_STRICT not in client) or (
@@ -114,15 +131,18 @@ def strict_status(exchange: Exchange) -> Optional[bool]:
 
 
 def risky(cipher: str, mac: str) -> bool:
+    """Match the specific ChaCha20 and CBC-EtM combinations this audit covers."""
     return cipher == CHACHA or (
         CBC.search(cipher) is not None and mac.endswith("-etm@openssh.com")
     )
 
 
 def audit(exchanges: list[Exchange]) -> tuple[str, int]:
+    """Build a report and exit code: 0 compliant, 1 potential risk, 2 unknown."""
     if not exchanges:
         return "INCONCLUSIVE: no SSH key exchange data found.", 2
 
+    # Strict KEX is determined by the initial proposals, not by later rekeys.
     initial = exchanges[0]
     strict = strict_status(initial)
     lines = [
@@ -149,10 +169,15 @@ def audit(exchanges: list[Exchange]) -> tuple[str, int]:
             else:
                 cipher, mac = algorithms
                 lines.append(f"  {direction}: cipher {cipher}, MAC {mac}")
+                # CBC with an implicit MAC does not provide enough evidence to
+                # decide whether the Encrypt-then-MAC condition applies.
                 if CBC.search(cipher) and mac == "<implicit>":
                     incomplete = True
+                # Accumulate risk so a later safe exchange cannot erase it.
                 vulnerable |= complete and risky(cipher, mac)
 
+    # A complete risky exchange with known absent strict KEX is decisive even
+    # if another exchange is incomplete; otherwise missing evidence is unknown.
     if strict is False and vulnerable:
         lines.append("Status: POTENTIALLY VULNERABLE (strict kex absent and an affected cipher/MAC is negotiated)")
         status = 1
@@ -173,6 +198,7 @@ def audit(exchanges: list[Exchange]) -> tuple[str, int]:
 
 
 def marker_status(algorithms: Optional[set[str]], marker: str) -> str:
+    """Describe a marker without treating a missing proposal as an absence."""
     if algorithms is None:
         return "unknown"
     return "present" if marker in algorithms else "absent"

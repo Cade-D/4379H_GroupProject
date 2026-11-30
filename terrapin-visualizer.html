@@ -294,6 +294,8 @@
       let state;
 
       function resetSimulation() {
+        // This is a simplified model of the server-to-client sequence:
+        // client is the next receive number, server the next send number.
         const order = ["kex", ...(inject.checked ? ["ignore"] : []), "newkeys", "ext", "auth", "vnc"];
         state = { client: 0, server: 0, index: 0, order, terminated: false, dropped: false, events: [] };
         elements.mode.textContent = strict.checked ? "Strict KEX Enabled" : "Legacy KEX";
@@ -369,6 +371,7 @@
         if (next.disabled) return;
         const step = state.order[state.index];
         const attacked = inject.checked && !strict.checked;
+        // Prevent mode changes or overlapping steps during packet animation.
         next.disabled = reset.disabled = strict.disabled = inject.disabled = true;
         const dropping = step === "ext" && attacked;
         if (step === "ignore" || dropping) elements.interceptor.classList.add("attack");
@@ -386,11 +389,14 @@
             break;
           case "ignore":
             if (strict.checked) {
+              // Strict KEX rejects unexpected messages during initial KEX.
               state.terminated = true;
               showMessage("error", "Connection Terminated: Protocol Violation", "Strict KEX rejects the unexpected SSH2_MSG_IGNORE before NEWKEYS. No encrypted session or VNC tunnel is established.");
               elements.status.className = "status bad";
               elements.status.textContent = "Connection terminated";
             } else {
+              // An injected packet was received by the client but never sent
+              // by the server, creating a one-packet offset.
               state.client++;
               showMessage("warn", "An extra packet shifts the client counter", "The attacker injects an unencrypted SSH2_MSG_IGNORE toward the client. The client advances its receive counter; the server never sent it.");
             }
@@ -398,6 +404,7 @@
           case "newkeys":
             state.client++; state.server++;
             if (strict.checked) {
+              // Strict KEX resets transport sequence numbers at NEWKEYS.
               state.client = state.server = 0;
               showMessage("success", "NEWKEYS · Sequence counters reset", "With strict KEX, the sending and receiving counters reset to 0 as the new keys take effect.");
             } else {
@@ -407,6 +414,8 @@
           case "ext":
             state.server++;
             if (dropping) {
+              // Deleting this server packet consumes the offset: the next
+              // simulated send and receive sequence numbers match again.
               state.dropped = true;
               showMessage("warn", "SSH2_MSG_EXT_INFO dropped", "The server advances, but the client never receives this encrypted packet. The earlier injected packet offsets the deletion, so the next sequence numbers match.");
             } else {
