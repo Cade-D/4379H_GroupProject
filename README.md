@@ -107,6 +107,50 @@ $ pocs/build.sh
   - _Execution:_ The attack is automatic.
   - _Results:_ The script will conclude by opening a set of seven files in `less`. Refer to the results of (E2a) for a list of files opened. Navigate to the first file. The diff will indicate successful authentication for the victim (unmodified connection) and attacker (tampered connection), respectively. Afterward, navigate to the second file and examine the output of each client connection at the end of the file. In the unmodified connection, the server will respond with the username victim, while in the attacked connection, the server will respond with the username attacker. This proves (C4).
 
+## Audit an SSH connection for Terrapin
+
+The offline auditor reads an OpenSSH client `ssh -vvv` stderr log and checks the
+initial strict-kex advertisements and the negotiated cipher and MAC in both
+directions, including any rekeys visible in the log. It does not connect to a
+server or perform an attack. Python 3.9 or later is required; no additional
+packages are needed.
+
+Capture a complete log from the start of **one** connection you are authorized
+to test, then audit it:
+
+```bash
+ssh -vvv user@example.com 2>ssh-debug.log
+python3 scripts/audit_terrapin.py ssh-debug.log
+```
+
+Alternatively, pipe an existing log to standard input:
+
+```bash
+cat ssh-debug.log | python3 scripts/audit_terrapin.py
+```
+
+On Windows, from PowerShell, use `cmd` to capture stderr as a text file:
+
+```powershell
+cmd /c "ssh -vvv user@example.com 2> ssh-debug.log"
+python .\scripts\audit_terrapin.py .\ssh-debug.log
+```
+
+Debug logs may contain hostnames, usernames, and other sensitive connection
+details; protect them accordingly. For a tunnel, audit the SSH connection that
+carries it. This checks SSH transport negotiation, not VNC authentication or
+an actual attack.
+
+The auditor reports potentially vulnerable when strict kex is absent and either
+direction uses ChaCha20-Poly1305 or CBC with an OpenSSH encrypt-then-MAC.
+It reports inconclusive for missing information or incomplete key exchanges;
+both `SSH2_MSG_NEWKEYS sent` and `received` must appear for each exchange.
+Exit codes are 0 for compliant under this check, 1 for potentially vulnerable,
+and 2 for inconclusive or input errors. "Compliant" is limited to this Terrapin
+check; it does not certify the security of the connection or implementation.
+Strict-kex status is inferred from the initial client and server advertisements,
+not independently verified against a packet capture or endpoint configuration.
+
 ## Getting Started (scan_util.py)
 
 To use scan_util.py, build the docker container by running the following command inside the `scan` folder:
