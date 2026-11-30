@@ -6,7 +6,7 @@ CS 4379H Cryptography, Fall 2026
 
 **Paper:** Terrapin Attack: Breaking SSH Channel Integrity By Sequence Number Manipulation
 
-**AI assistant(s) used (name and version, e.g., “ChatGPT (GPT-5), Claude (Sonnet 5)”):** Google Gemini
+**AI assistant(s) used (name and version, e.g., “ChatGPT (GPT-5), Claude (Sonnet 5)”):** Google Gemini; Copilot (using the Copilot SDK in VS Code; model version not recorded)
 
 ## How to use this log
 
@@ -36,15 +36,21 @@ One log per team, kept in the root of your GitHub repository and updated as you 
 | 3 | 11/11/26 | Student Researcher | AI helped with some syntax suggestions, and with error handling code. AI also helped remind me of certain methods available in Python that would be useful. | OK | Yes | I reviewed any code suggestions and made sure they were appropriate, also ran them to test | Cade Depoy |
 | 4 | 11/24/26 | Student Researcher | AI helped come up with some ideas on what to test. | OK | Yes | I made sure to see if these topics have been tested before in this paper. | Gavin O’Connor |
 | 5 | 11/24/26 | Student Researcher | AI helped me make a script that runs it all at once, instead of doing line by line from each. | OK | Yes | I ran it to make sure that all the scripts work. | Gavin O’Connor |
-| 6 | | | | | | | |
-| 7 | | | | | | | |
-| 8 | | | | | | | |
-| 9 | | | | | | | |
-| 10 | | | | | | | |
+| 6 | 11/29/26 | Archaeologist | I asked AI to explain the project, its encryption algorithms, and ways to improve it. | — | Partially | AI inspected the repository and explained the existing experiments. I still need to independently check any claims I use in the report. | @ConnorOswalt |
+| 7 | 11/29/26 | Student Researcher | AI helped me make a script that audits SSH debug logs for Terrapin mitigation and reports the relevant evidence. | OK | Yes | AI ran tests covering both strict-KEX markers, vulnerable ciphers, incomplete logs, and rekeys, including captured handshakes. | @ConnorOswalt |
+| 8 | 11/29/26 | Reproducibility Checker | AI's first lab setup relied on the bundled legacy server host key. | — | No | The initial lab run failed because that key was invalid. AI changed the lab to generate a temporary host key. This setup failure does not fit the listed categories. | @ConnorOswalt |
+| 9 | 11/29/26 | Reproducibility Checker | AI helped me create a controlled lab comparing patched and legacy SSH configurations with the Terrapin scanner and the log auditor. | OK | Yes | AI ran four handshake cases, including an AES-CTR control, and checked the scanner and auditor results. The lab tests negotiation and mitigation; it does not demonstrate a VNC exploit. | @ConnorOswalt |
+| 10 | 11/29/26 | Student Researcher | AI helped me make a visualizer showing the SSH handshake, sequence numbers, and an illustrative VNC tunnel. | — | Yes | AI checked the interface in a browser. The animation is a simplified illustration, not a packet capture or proof that VNC was compromised. | @ConnorOswalt |
+| 11 | 11/29/26 | Student Researcher | AI helped me build a local dashboard for two runs with an event timeline and a terminal-style layout. | — | Yes | AI tested the server and event streaming and checked the interface in a browser. The start-run function is still a placeholder, so the dashboard does not run the experiment yet. | @ConnorOswalt |
+| 12 | 11/29/26 | Student Researcher | AI helped clean up generated files and organize the project documentation. | OK | Yes | AI checked the Git file list and ignore rules and moved feature instructions into a separate guide. | @ConnorOswalt |
+| 13 | 11/29/26 | Student Researcher | I asked AI to add comments explaining the auditor, lab, dashboard, and visualizer. | — | Partially | AI ran 14 existing tests and checked Python syntax after adding the comments. The tests do not independently verify every explanation. | @ConnorOswalt |
+| 14 | 11/29/26 | Student Researcher | AI converted this verification log from a Word document to Markdown. | OK | Yes | AI compared the Markdown against the original document's nonempty paragraphs and table cells. | @ConnorOswalt |
 
 ## End-of-semester summary (fill in before the final demo)
 
-**Total AI outputs logged: \_\_\_\_\_\_    Verified correct: \_\_\_\_\_\_    Failed verification:** 0
+**Total AI outputs logged:** 14    **Verified correct:** 9    **Failed verification:** 1
+
+Four entries are partially verified and are not included in the verified or failed counts.
 
 **The two most consequential AI failures (present these in Task 6, lessons learned):**
 
