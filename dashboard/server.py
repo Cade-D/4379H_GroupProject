@@ -2,24 +2,96 @@
 """Local dashboard and JSONL event stream."""
 
 import argparse
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
 from typing import Optional
 from urllib.parse import parse_qs, urlsplit
+import uuid
 
 
 ROOT = Path(__file__).resolve().parent
 MODES = ("run_a", "run_b")
+LAB_SCRIPT = ROOT.parent / "scripts" / "run_terrapin_lab.py"
+RESULTS_ROOT = ROOT.parent
+CASES = {
+    "patched-client-patched-server": ("run_b", "Patched client + patched server"),
+    "patched-client-legacy-server": ("run_a", "Patched client + legacy server"),
+    "legacy-client-patched-server": ("run_a", "Legacy client + patched server"),
+    "patched-client-legacy-server-aes-ctr": ("run_b", "Legacy server + AES-256-CTR"),
+}
 
 
-def run_lab(mode: str) -> None:
-    """Replace this placeholder with a fixed, trusted command for each mode."""
-    raise NotImplementedError("No lab command is configured.")
+def write_event(path: Path, mode: str, message: str, **fields: object) -> None:
+    event = {"mode": mode, "source": "observed",
+             "timestamp": datetime.now(timezone.utc).isoformat(), "message": message, **fields}
+    with path.open("a", encoding="utf-8") as output:
+        output.write(json.dumps(event, ensure_ascii=True) + "\n")
+
+
+def run_lab(events_path: Path) -> None:
+    """Run the fixed comparison command and stream its validated reports."""
+    output = RESULTS_ROOT / f"terrapin-lab-results-{uuid.uuid4().hex[:12]}"
+    for mode in MODES:
+        write_event(events_path, mode, "Starting isolated SSH comparison.",
+                    status="running", reset=True, metadata={"Results directory": str(output)})
+
+    current_case = None
+    completed = set()
+    try:
+        with subprocess.Popen(
+            [sys.executable, "-u", str(LAB_SCRIPT), "--output", str(output)],
+            cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+        ) as process:
+            assert process.stdout is not None
+            try:
+                for line in process.stdout:
+                    message = line.strip()
+                    if not message:
+                        continue
+                    if message.startswith("Capturing "):
+                        current_case = message.removeprefix("Capturing ").removesuffix("...")
+                    for mode in MODES:
+                        write_event(events_path, mode, message)
+                    if message.startswith("Audit exit ") and current_case in CASES:
+                        mode, label = CASES[current_case]
+                        report = (output / f"{current_case}.audit.txt").read_text(encoding="utf-8")
+                        verdict = next((line for line in report.splitlines() if line.startswith("Status:")), None)
+                        if verdict is None:
+                            raise RuntimeError(f"Missing status in {current_case} audit report")
+                        write_event(events_path, mode, f"{label}\n{report}",
+                                    metadata={label: verdict.removeprefix("Status: ")})
+                        completed.add(current_case)
+                        current_case = None
+            except (OSError, RuntimeError):
+                # Let the lab finish its own Docker cleanup even if displaying
+                # a report fails, while draining the pipe to avoid blocking it.
+                for _ in process.stdout:
+                    pass
+                raise
+            returncode = process.wait()
+        if returncode:
+            raise RuntimeError(f"Lab exited with code {returncode}; see the progress messages above.")
+        if completed != set(CASES):
+            raise RuntimeError("Lab completed without all four audit reports.")
+        for server, mode in (("legacy", "run_a"), ("patched", "run_b")):
+            scan = json.loads((output / f"scanner-{server}.json").read_text(encoding="utf-8"))
+            write_event(events_path, mode, f"Scanner result for {server} server:\n"
+                        + json.dumps(scan, indent=2))
+        for mode in MODES:
+            write_event(events_path, mode, "Comparison complete. Reports and logs are saved.",
+                        status="completed")
+    except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+        for mode in MODES:
+            write_event(events_path, mode, f"Comparison failed: {error}", status="error")
+        raise
 
 
 def reject_nonfinite(value: str) -> None:
@@ -35,8 +107,7 @@ class DashboardServer(ThreadingHTTPServer):
     def __init__(self, address: tuple[str, int], events_path: Path):
         super().__init__(address, DashboardHandler)
         self.events_path = events_path
-        # Prevent duplicate runs of the same mode without blocking the other.
-        self.run_locks = {mode: threading.Lock() for mode in MODES}
+        self.run_lock = threading.Lock()
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -52,7 +123,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         target = urlsplit(self.path)
         if target.path == "/":
-            self.serve_index()
+            self.serve_html(ROOT / "index.html")
+        elif target.path == "/visualizer":
+            self.serve_html(ROOT.parent / "terrapin-visualizer.html")
         elif target.path == "/run":
             self.start_run(target.query, host)
         elif target.path == "/events":
@@ -60,9 +133,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def serve_index(self) -> None:
+    def serve_html(self, path: Path) -> None:
         try:
-            content = (ROOT / "index.html").read_bytes()
+            content = path.read_bytes()
         except OSError as error:
             self.log_error("Cannot read dashboard: %s", error)
             self.send_error(500, "Cannot read dashboard")
@@ -98,26 +171,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(403, {"error": "Run requests must originate from the local dashboard."})
             return
         params = parse_qs(query, keep_blank_values=True)
-        modes = params.get("mode", [])
-        if set(params) != {"mode"} or len(modes) != 1 or modes[0] not in MODES:
-            self.send_json(400, {"error": "mode must be run_a or run_b."})
+        if params:
+            self.send_json(400, {"error": "This comparison does not accept parameters."})
             return
-        mode = modes[0]
-        lock = self.server.run_locks[mode]
+        lock = self.server.run_lock
         if not lock.acquire(blocking=False):
-            self.send_json(409, {"error": "This run is already in progress."})
+            self.send_json(409, {"error": "A comparison is already in progress."})
             return
         try:
-            # The hook is intentionally unconfigured and executes synchronously
-            # on this request thread. The SSE thread can continue streaming.
-            run_lab(mode)
-        except NotImplementedError as error:
-            self.send_json(501, {"error": str(error)})
-        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            self.log_error("Lab run %s failed: %s", mode, error)
-            self.send_json(500, {"error": "Lab command failed; check the server log."})
+            run_lab(self.server.events_path)
+        except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+            self.log_error("Lab comparison failed: %s", error)
+            self.send_json(500, {"error": f"Lab comparison failed: {error}"})
         else:
-            self.send_json(200, {"status": "completed", "mode": mode})
+            self.send_json(200, {"status": "completed"})
         finally:
             lock.release()
 

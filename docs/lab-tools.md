@@ -17,45 +17,35 @@ the numbers illustrative, not a packet capture or a live attack.
 
 ## Local live comparison dashboard
 
-The local dashboard compares events from two runs. It needs Python 3.9+ and
-uses only the standard library:
+The dashboard starts the isolated comparison and shows its progress and audit
+reports in two columns. It needs Python 3.9+ and Docker with Linux containers.
+Internet access is needed to build or obtain the images:
 
 ```powershell
 python .\dashboard\server.py
 ```
 
-Open `http://127.0.0.1:8765/`. On Linux or macOS, use
-`python3 dashboard/server.py`. Set a different port with `--port 8766`.
-The server binds only to `127.0.0.1`; stop it with Ctrl+C.
+Open `http://127.0.0.1:8765/`, select **Run comparison**, and wait for both
+columns to show Completed. The left column shows legacy/ChaCha20 handshakes;
+the right shows the patched/strict-KEX and AES-CTR controls. Scroll the event
+timelines to review the original audit evidence and scanner output. Select
+**Open handshake simulation** for the separate illustrative animation.
 
-The Start buttons call `/run?mode=run_a` or `/run?mode=run_b`. The
-`run_lab(mode)` function in [dashboard/server.py](../dashboard/server.py) is
-deliberately **not configured** and returns an error until you implement it.
-It is called synchronously on a request thread, so it may run a command while
-the event stream remains available. Use a fixed, trusted command per mode
-(prefer `subprocess.run` with an argument list and `check=True`); never pass
-arbitrary browser input to a shell. Requests need the `X-Lab-Action: start`
-header; browser-originated requests must match the dashboard's origin. This
-is not user authentication: other local processes can access the API.
+On Linux or macOS, use `python3 dashboard/server.py`. Set a different port with
+`--port 8766`. The server binds only to `127.0.0.1`; leave it running until the
+lab completes, then stop it with Ctrl+C. The run writes a unique
+`terrapin-lab-results-*` directory in the repository root, containing logs,
+reports, scanner output, and image metadata. These directories and the
+`dashboard/events.jsonl` stream are ignored by Git and may contain sensitive
+details. The dashboard replays previous events on reload; a new run resets the
+display, not the saved evidence.
 
-Write newline-terminated UTF-8 JSON objects to `dashboard/events.jsonl`, for
-example:
-
-```json
-{"mode":"run_a","timestamp":"2026-01-01T12:00:00Z","source":"observed","message":"Key exchange completed","status":"running","metadata":{"cipher":"aes256-ctr"}}
-{"mode":"run_b","timestamp":"2026-01-01T12:00:01Z","source":"illustrative","message":"Sequence numbers shown are a model"}
-```
-
-Each event needs a `mode` of `run_a` or `run_b`. The optional `timestamp`,
-`source`, `message`, `status`, and `metadata` fields populate the timeline,
-badge, and summary. Only `observed` and `illustrative` are classified; other
-sources are labeled unclassified. Missing timestamps are shown as unavailable.
-Metadata updates merge into the selected run. The server replays existing
-complete lines on initial connection, waits for incomplete lines, and resumes
-after a reconnect. Invalid lines produce a visible stream warning. Clear
-removes a column's displayed events and metadata, not the file or a running
-command. The event file is ignored by Git; it may contain sensitive details.
-The dashboard displays producer-reported events and does not verify an exploit.
+The fixed command accepts no browser-provided arguments, and only one
+comparison can run at a time through the dashboard. Requests require the
+`X-Lab-Action: start` header and browser-originated requests must match the
+dashboard's origin. This is not authentication: other local processes can
+access the API. The dashboard displays producer-reported events and does not
+verify an exploit.
 
 ## Audit an SSH connection for Terrapin
 

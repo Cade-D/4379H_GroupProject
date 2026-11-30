@@ -76,6 +76,7 @@
     .btn:hover:not(:disabled) { background: #21382a; }
     .btn.start { border-color: #7ed88e; background: #9bf0a8; color: #0b1c0d; }
     .btn.start:hover:not(:disabled) { background: #c1ffca; }
+    a.btn { display: inline-block; text-decoration: none; }
     .action-note { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
     .run-error { color: var(--red); font-size: 12px; margin: 10px 0 0; overflow-wrap: anywhere; }
     .run-error:empty { display: none; }
@@ -128,7 +129,7 @@
       <div>
         <div class="eyebrow">$ ./terrapin_lab --compare</div>
         <h1>SSH / <span>LIVE COMPARISON</span><span aria-hidden="true" style="color:var(--green)">_</span></h1>
-        <p>Two local runs. One timeline per endpoint. Observed events and illustrative explanations remain separate.</p>
+        <p>Run one isolated comparison and watch real SSH negotiation results appear alongside their controls.</p>
       </div>
       <div class="intro-meta"><strong>LOCAL SESSION</strong>EVENT SOURCE: JSONL<br>STREAM: SERVER-SENT EVENTS</div>
     </section>
@@ -144,16 +145,20 @@
       <p class="topology-note">Conceptual path: SSH client to network path to SSH server. *VNC forwarding is optional. This diagram does not indicate live traffic, a tunnel, or an observed interception.</p>
     </section>
 
-    <div class="notice" id="notice" role="status"><strong>[WAIT]</strong> The local server streams complete JSON lines as they are written.</div>
+    <div class="notice" id="notice" role="status">Start Docker Desktop, then select Run comparison. Previously saved results may appear until a new run starts.</div>
+    <div class="actions">
+      <button type="button" class="btn start" id="start-demo">[ Run comparison ]</button>
+      <a class="btn" href="/visualizer" target="_blank" rel="noopener">[ Open handshake simulation ]</a>
+    </div>
+    <p class="action-note">First run may require internet access and image builds. Results are saved locally. The simulation is illustrative, not a live attack.</p>
+    <p class="run-error" id="demo-error" role="alert"></p>
     <section class="runs" aria-label="Comparison runs">
       <article class="run run-a" data-mode="run_a">
         <div class="run-head">
-          <div><div class="small-label run-id">[ SESSION 01 ]</div><h2>Run A: Legacy</h2><p>mode=run_a</p></div>
+          <div><div class="small-label run-id">[ AFFECTED CONDITIONS ]</div><h2>Legacy + ChaCha20</h2><p>One endpoint lacks strict KEX</p></div>
           <span class="status" data-role="status">Idle</span>
         </div>
         <div class="run-body">
-          <div class="actions"><button type="button" class="btn start" data-action="start">[ Start ]</button><button type="button" class="btn" data-action="clear">[ Clear ]</button></div>
-          <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
           <p class="run-error" data-role="error" role="alert"></p>
           <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
           <div class="summary" data-role="summary"><p class="empty">No metadata received yet.</p></div>
@@ -163,12 +168,10 @@
       </article>
       <article class="run" data-mode="run_b">
         <div class="run-head">
-          <div><div class="small-label run-id">[ SESSION 02 ]</div><h2>Run B: Updated</h2><p>mode=run_b</p></div>
+          <div><div class="small-label run-id">[ CONTROLS ]</div><h2>Strict KEX / AES-CTR</h2><p>Patched peers and a cipher control</p></div>
           <span class="status" data-role="status">Idle</span>
         </div>
         <div class="run-body">
-          <div class="actions"><button type="button" class="btn start" data-action="start">[ Start ]</button><button type="button" class="btn" data-action="clear">[ Clear ]</button></div>
-          <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
           <p class="run-error" data-role="error" role="alert"></p>
           <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
           <div class="summary" data-role="summary"><p class="empty">No metadata received yet.</p></div>
@@ -178,7 +181,7 @@
       </article>
     </section>
     <div class="legend"><span><i></i> [OBSERVED] reported by the lab</span><span class="illustrative"><i></i> [ILLUSTRATIVE] explanatory, not an observation</span></div>
-    <p class="footer">// Producer-reported data only. This dashboard does not independently verify an exploit.</p>
+    <p class="footer">// Negotiation audit only: no attack, authenticated session, VNC tunnel, or VNC traffic exposure is demonstrated. "Compliant" applies only to this Terrapin check.</p>
     </div>
     </div>
   </main>
@@ -187,6 +190,8 @@
       "use strict";
       const notice = document.getElementById("notice");
       const connection = document.getElementById("connection");
+      const start = document.getElementById("start-demo");
+      const demoError = document.getElementById("demo-error");
       // Keep each run's rendered data separate while sharing one SSE stream.
       const runs = new Map();
       document.querySelectorAll(".run").forEach((element) => {
@@ -197,15 +202,13 @@
           timeline: element.querySelector('[data-role="timeline"]'),
           count: element.querySelector('[data-role="count"]'),
           error: element.querySelector('[data-role="error"]'),
-          start: element.querySelector('[data-action="start"]'),
           metadata: Object.create(null),
           events: 0
         };
         const mode = element.dataset.mode;
         runs.set(mode, run);
-        run.start.addEventListener("click", () => startRun(mode, run));
-        element.querySelector('[data-action="clear"]').addEventListener("click", () => clearRun(run));
       });
+      start.addEventListener("click", startRun);
 
       function setStatus(run, value) {
         const normalized = value.toLowerCase();
@@ -279,9 +282,7 @@
           notice.textContent = "An event was ignored because its mode is not run_a or run_b.";
           return;
         }
-        if (!notice.classList.contains("error")) {
-          notice.textContent = "Receiving events from the local JSONL file.";
-        }
+        if (event.reset === true) clearRun(run);
         if (typeof event.status === "string" && event.status) setStatus(run, event.status);
         if (event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)) {
           Object.assign(run.metadata, event.metadata);
@@ -290,25 +291,20 @@
         displayEvent(run, event);
       }
 
-      async function startRun(mode, run) {
-        run.start.disabled = true;
-        run.error.textContent = "";
-        setStatus(run, "Running");
+      async function startRun() {
+        start.disabled = true;
+        demoError.textContent = "";
         try {
-          // The server checks this header and the request origin before
-          // invoking its currently unconfigured lab hook.
-          const response = await fetch("/run?mode=" + encodeURIComponent(mode), {
+          const response = await fetch("/run", {
             headers: { "X-Lab-Action": "start" },
             cache: "no-store"
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Run request failed.");
-          setStatus(run, "Completed");
         } catch (error) {
-          setStatus(run, "Error");
-          run.error.textContent = error instanceof Error ? error.message : "Run request failed.";
+          demoError.textContent = error instanceof Error ? error.message : "Run request failed.";
         } finally {
-          run.start.disabled = false;
+          start.disabled = false;
         }
       }
 

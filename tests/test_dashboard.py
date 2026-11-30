@@ -62,29 +62,66 @@ class DashboardTests(unittest.TestCase):
     def test_index_and_local_host_validation(self):
         status, page = self.request("/")
         self.assertEqual(status, 200)
-        self.assertIn(b"Run A: Legacy", page)
-        self.assertIn(b"Run B: Updated", page)
+        self.assertIn(b"Run comparison", page)
+        self.assertIn(b"Legacy + ChaCha20", page)
+        self.assertIn(b"Strict KEX / AES-CTR", page)
+        self.assertEqual(self.request("/visualizer")[0], 200)
         status, _ = self.request("/", {"Host": "example.com"})
         self.assertEqual(status, 403)
 
-    def test_run_validation_placeholder_and_busy_mode(self):
-        status, body = self.request("/run?mode=run_a", {"X-Lab-Action": "start"})
-        self.assertEqual(status, 501)
-        self.assertIn("No lab command is configured", json.loads(body)["error"])
+    def test_run_validation_and_busy_comparison(self):
         for path, headers, expected in (
-            ("/run?mode=run_a", {}, 403),
-            ("/run?mode=run_a", {"X-Lab-Action": "start", "Origin": "https://example.com"}, 403),
-            ("/run?mode=run_a", {"X-Lab-Action": "start", "Sec-Fetch-Site": "cross-site"}, 403),
+            ("/run", {}, 403),
+            ("/run", {"X-Lab-Action": "start", "Origin": "https://example.com"}, 403),
+            ("/run", {"X-Lab-Action": "start", "Sec-Fetch-Site": "cross-site"}, 403),
             ("/run?mode=other", {"X-Lab-Action": "start"}, 400),
             ("/run?mode=run_a&mode=run_b", {"X-Lab-Action": "start"}, 400),
         ):
             with self.subTest(path=path, headers=headers):
                 self.assertEqual(self.request(path, headers)[0], expected)
         with patch.object(dashboard, "run_lab") as run:
-            self.assertEqual(self.request("/run?mode=run_b", {"X-Lab-Action": "start"})[0], 200)
-            run.assert_called_once_with("run_b")
-        with self.server.run_locks["run_a"]:
-            self.assertEqual(self.request("/run?mode=run_a", {"X-Lab-Action": "start"})[0], 409)
+            self.assertEqual(self.request("/run", {"X-Lab-Action": "start"})[0], 200)
+            run.assert_called_once_with(self.events)
+        with self.server.run_lock:
+            self.assertEqual(self.request("/run", {"X-Lab-Action": "start"})[0], 409)
+
+    def test_run_streams_four_reports_and_scanner_results(self):
+        script = Path(self.directory.name) / "fake_lab.py"
+        script.write_text(
+            "import json, pathlib, sys\n"
+            "out = pathlib.Path(sys.argv[-1]); out.mkdir()\n"
+            "for server in ('legacy', 'patched'):\n"
+            "    (out / ('scanner-' + server + '.json')).write_text(json.dumps({'server': server}))\n"
+            "for case in " + repr(tuple(dashboard.CASES)) + ":\n"
+            "    print('Capturing ' + case + '...', flush=True)\n"
+            "    (out / (case + '.audit.txt')).write_text('Status: test verdict\\nEvidence: test line\\n')\n"
+            "    print('  Audit exit 0 (expected 0); authentication intentionally denied.', flush=True)\n",
+            encoding="utf-8",
+        )
+        with patch.object(dashboard, "LAB_SCRIPT", script), \
+             patch.object(dashboard, "RESULTS_ROOT", Path(self.directory.name)):
+            self.assertEqual(self.request("/run", {"X-Lab-Action": "start"})[0], 200)
+        events = [json.loads(line) for line in self.events.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(sum(event.get("reset") is True for event in events), 2)
+        for case, (mode, label) in dashboard.CASES.items():
+            matches = [event for event in events if label in event.get("metadata", {})]
+            self.assertEqual(len(matches), 1, case)
+            self.assertEqual(matches[0]["mode"], mode)
+            self.assertIn("Evidence: test line", matches[0]["message"])
+        self.assertEqual(sum("Scanner result for" in event["message"] for event in events), 2)
+        self.assertEqual(sum(event.get("status") == "completed" for event in events), 2)
+
+    def test_failed_lab_is_visible_in_both_columns(self):
+        script = Path(self.directory.name) / "failed_lab.py"
+        script.write_text("import sys\nprint('Docker unavailable', flush=True)\nsys.exit(1)\n", encoding="utf-8")
+        with patch.object(dashboard, "LAB_SCRIPT", script), \
+             patch.object(dashboard, "RESULTS_ROOT", Path(self.directory.name)):
+            status, body = self.request("/run", {"X-Lab-Action": "start"})
+        self.assertEqual(status, 500)
+        self.assertIn("exited with code 1", json.loads(body)["error"])
+        events = [json.loads(line) for line in self.events.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(sum(event.get("status") == "error" for event in events), 2)
+        self.assertTrue(any("Docker unavailable" in event["message"] for event in events))
 
     def test_streams_complete_json_lines_and_resumes(self):
         first = {"mode": "run_a", "source": "observed", "message": "first"}
