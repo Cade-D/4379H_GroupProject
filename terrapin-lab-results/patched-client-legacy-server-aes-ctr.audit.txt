@@ -1,0 +1,15 @@
+Client strict-kex marker: present
+Server strict-kex marker: absent
+Strict kex: not active
+Key exchange 1: sntrup761x25519-sha512@openssh.com
+  client->server: cipher aes256-ctr, MAC umac-64-etm@openssh.com
+  server->client: cipher aes256-ctr, MAC umac-64-etm@openssh.com
+Status: COMPLIANT for Terrapin (no affected cipher/MAC observed)
+Evidence (original SSH log lines):
+  Exchange 1, client proposal, line 40: debug2: KEX algorithms: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256,ext-info-c,kex-strict-c-v00@openssh.com
+  Exchange 1, server proposal, line 53: debug2: KEX algorithms: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256
+  Exchange 1, key exchange algorithm, line 65: debug1: kex: algorithm: sntrup761x25519-sha512@openssh.com
+  Exchange 1, server->client, line 67: debug1: kex: server->client cipher: aes256-ctr MAC: umac-64-etm@openssh.com compression: none
+  Exchange 1, client->server, line 68: debug1: kex: client->server cipher: aes256-ctr MAC: umac-64-etm@openssh.com compression: none
+  Exchange 1, NEWKEYS sent, line 80: debug1: SSH2_MSG_NEWKEYS sent
+  Exchange 1, NEWKEYS received, line 83: debug1: SSH2_MSG_NEWKEYS received
