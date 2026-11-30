@@ -1,0 +1,7 @@
+# Python-generated files
+__pycache__/
+*.pyc
+
+# Local experiment results
+/terrapin-lab-results/
+/terrapin-lab-results-*/

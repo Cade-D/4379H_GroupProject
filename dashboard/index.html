@@ -7,125 +7,152 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0a0e17;
-      --panel: #121b29;
-      --line: #2a384a;
-      --text: #e8edf6;
-      --muted: #95a5b9;
-      --dim: #708298;
-      --cyan: #66e4dc;
-      --purple: #ae9aff;
-      --amber: #ffcd84;
-      --red: #ff9397;
+      --bg: #080e0c;
+      --panel: #0c1511;
+      --line: #284234;
+      --text: #d3e2d4;
+      --muted: #8ca494;
+      --dim: #668170;
+      --green: #94f5a7;
+      --amber: #e7c477;
+      --red: #ef8580;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(ellipse at 50% -18%, #1c2943, var(--bg) 58%);
+      background:
+        repeating-linear-gradient(0deg, #ffffff04 0, #ffffff04 1px, transparent 1px, transparent 4px),
+        radial-gradient(ellipse at 50% -20%, #193125, var(--bg) 60%);
       color: var(--text);
-      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
     button:disabled { opacity: .5; cursor: wait; }
-    .wrap { max-width: 1280px; margin: auto; padding: 28px 32px 48px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
-    .mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--cyan); border: 1px solid #32515a; border-radius: 9px; background: #142a30; }
-    .connection { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 11px; font-weight: 700; }
-    .connection::before, .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #77869a; flex: 0 0 auto; }
-    .connection.online::before { background: var(--cyan); box-shadow: 0 0 10px #66e4dc80; }
+    .wrap { max-width: 1380px; margin: auto; padding: 22px 28px 36px; }
+    .shell { border: 1px solid #365343; background: #0a120eeb; box-shadow: 0 18px 70px #0008; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 46px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: #101c15; }
+    .brand { display: flex; align-items: center; gap: 11px; color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+    .mark { color: #527b5d; font-weight: 500; }
+    .connection { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+    .connection::before, .status::before { content: ""; width: 7px; height: 7px; background: #607466; flex: 0 0 auto; }
+    .connection.online::before { background: var(--green); box-shadow: 0 0 9px #94f5a766; }
     .connection.error::before { background: var(--red); }
-    .intro { margin: 52px 0 28px; }
-    .eyebrow, .small-label, .event-source, .event-count { color: var(--dim); font-size: 10px; letter-spacing: .13em; font-weight: 750; text-transform: uppercase; }
-    .eyebrow { color: var(--cyan); display: flex; gap: 9px; align-items: center; }
-    .eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--cyan); }
-    h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; letter-spacing: -.045em; margin: 15px 0 10px; font-weight: 720; }
-    h1 span { color: #9bacc3; }
-    .intro p { color: var(--muted); margin: 0; max-width: 690px; }
-    .notice { margin: 20px 0; padding: 13px 15px; border: 1px solid #34495c; background: #152331; border-radius: 9px; color: #b7c8d8; font-size: 12px; }
-    .notice strong { color: #dce8f1; }
-    .notice.error { border-color: #82434d; background: #342126; color: #e6bfc2; }
-    .runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-    .run { min-width: 0; border: 1px solid var(--line); border-radius: 13px; overflow: hidden; background: var(--panel); box-shadow: 0 18px 60px #0003; }
-    .run-head { padding: 20px 21px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; background: #172130; border-bottom: 1px solid var(--line); }
-    .run-id { color: var(--purple); }
+    .terminal-body { padding: 20px 20px 24px; }
+    .intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 25px; padding: 2px 0 20px; border-bottom: 1px dashed #294032; }
+    .eyebrow, .small-label, .event-source, .event-count { color: var(--dim); font-size: 10px; letter-spacing: .1em; font-weight: 700; text-transform: uppercase; }
+    .eyebrow { color: var(--green); }
+    h1 { font-size: clamp(22px, 3vw, 34px); line-height: 1.2; letter-spacing: -.055em; margin: 7px 0 7px; font-weight: 700; }
+    h1 span { color: #7e9f88; }
+    .intro p { color: var(--muted); margin: 0; max-width: 700px; font-size: 12px; }
+    .intro-meta { text-align: right; color: var(--dim); font-size: 10px; white-space: nowrap; }
+    .intro-meta strong { color: var(--green); display: block; font-size: 11px; }
+    .topology { margin-top: 16px; border: 1px solid #2a4132; background: #0b1710; }
+    .topology-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #25392c; color: #a9c1ac; font-size: 10px; letter-spacing: .08em; }
+    .topology-head span:last-child { color: var(--amber); text-align: right; }
+    .topology pre { margin: 0; padding: 14px 16px; overflow-x: auto; color: #91be98; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .topology pre strong { color: var(--green); font-weight: 700; }
+    .topology-note { margin: 0; padding: 0 16px 12px; color: var(--dim); font-size: 10px; }
+    .notice { margin: 14px 0; padding: 10px 12px; border-left: 2px solid #557c5b; background: #101e15; color: #a9c3ae; font-size: 11px; overflow-wrap: anywhere; }
+    .notice strong { color: var(--green); }
+    .notice.error { border-color: var(--red); background: #281817; color: #e6bfc2; }
+    .runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .run { min-width: 0; border: 1px solid #304839; background: var(--panel); }
+    .run-head { padding: 13px 15px; display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #122018; border-bottom: 1px solid var(--line); }
+    .run-id { color: var(--green); }
     .run-a .run-id { color: var(--amber); }
-    .run-head h2 { margin: 6px 0 2px; font-size: 19px; letter-spacing: -.025em; }
-    .run-head p { margin: 0; color: var(--muted); font-size: 11px; }
-    .status { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #39485b; background: #1d2a3a; color: #b3c2d2; border-radius: 20px; padding: 5px 9px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
-    .status.running { color: var(--cyan); border-color: #37635f; }
-    .status.running::before, .status.completed::before { background: var(--cyan); }
-    .status.completed { color: var(--cyan); }
-    .status.error { color: var(--red); border-color: #74434c; }
+    .run-head h2 { margin: 3px 0 2px; font-size: 15px; letter-spacing: -.02em; }
+    .run-head p { margin: 0; color: var(--dim); font-size: 10px; }
+    .status { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #415848; background: #132019; color: #b0c5b4; padding: 4px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
+    .status.running { color: var(--green); border-color: #477a53; }
+    .status.running::before, .status.completed::before { background: var(--green); }
+    .status.completed { color: var(--green); }
+    .status.error { color: var(--red); border-color: #744741; }
     .status.error::before { background: var(--red); }
-    .run-body { padding: 20px 21px 23px; }
+    .run-body { padding: 14px 15px 20px; }
     .actions { display: flex; gap: 8px; }
-    .btn { border: 1px solid #39485d; color: #d3ddeb; background: #1a2535; border-radius: 7px; padding: 8px 13px; font-size: 12px; font-weight: 750; }
-    .btn:hover:not(:disabled) { background: #243248; }
-    .btn.start { border-color: var(--cyan); background: var(--cyan); color: #0c2123; }
-    .btn.start:hover:not(:disabled) { background: #94f5ed; }
+    .btn { border: 1px solid #405d48; color: #b9d1bd; background: #142219; padding: 7px 11px; font-size: 11px; font-weight: 700; }
+    .btn:hover:not(:disabled) { background: #21382a; }
+    .btn.start { border-color: #7ed88e; background: #9bf0a8; color: #0b1c0d; }
+    .btn.start:hover:not(:disabled) { background: #c1ffca; }
     .action-note { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
     .run-error { color: var(--red); font-size: 12px; margin: 10px 0 0; overflow-wrap: anywhere; }
     .run-error:empty { display: none; }
-    .section-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 25px 0 11px; }
-    .section-heading h3 { margin: 0; font-size: 12px; }
-    .summary { border: 1px solid #2c3b4e; border-radius: 8px; background: #0e1723; padding: 12px 14px; min-height: 68px; }
+    .section-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 21px 0 9px; }
+    .section-heading h3 { margin: 0; color: #b8d5be; font-size: 11px; font-weight: 700; }
+    .section-heading h3::before { content: "> "; color: var(--green); }
+    .summary { border: 1px solid #2b4032; background: #09120d; padding: 10px 12px; min-height: 62px; }
     .summary dl { margin: 0; }
-    .summary-row { display: grid; grid-template-columns: minmax(80px, .75fr) minmax(0, 1.25fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid #263648; }
+    .summary-row { display: grid; grid-template-columns: minmax(80px, .75fr) minmax(0, 1.25fr); gap: 12px; padding: 6px 0; border-bottom: 1px dashed #293e30; }
     .summary-row:last-child { border-bottom: 0; }
-    dt { color: #8192a9; font-size: 11px; overflow-wrap: anywhere; }
-    dd { margin: 0; color: #d8e3f0; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
-    .empty { color: var(--dim); font-size: 12px; margin: 10px 0; }
-    .timeline { margin: 0; padding: 0; list-style: none; max-height: 410px; overflow: auto; }
-    .event { position: relative; border-left: 2px solid #3c4b60; margin-left: 5px; padding: 0 0 17px 17px; }
-    .event:last-child { padding-bottom: 2px; }
-    .event::before { content: ""; position: absolute; top: 5px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: #77869a; }
-    .event.observed { border-color: #376e6b; }
-    .event.observed::before { background: var(--cyan); }
-    .event.illustrative { border-color: #6b5b40; }
-    .event.illustrative::before { background: var(--amber); }
+    dt { color: #829e88; font-size: 11px; overflow-wrap: anywhere; }
+    dd { margin: 0; color: #d7ead8; font: inherit; font-size: 11px; overflow-wrap: anywhere; }
+    .empty { color: var(--dim); font-size: 11px; margin: 9px 0; }
+    .empty::before { content: "// "; color: #53705a; }
+    .timeline { margin: 0; padding: 0; list-style: none; max-height: 410px; overflow: auto; border-top: 1px dashed #2b4032; }
+    .event { padding: 10px 0; border-bottom: 1px dashed #2b4032; }
     .event-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .event-source { border-radius: 4px; background: #263345; padding: 2px 6px; letter-spacing: .06em; font-size: 9px; }
-    .event.observed .event-source { background: #193b3c; color: var(--cyan); }
-    .event.illustrative .event-source { background: #3b3028; color: var(--amber); }
-    .event time { color: var(--dim); font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
-    .event p { margin: 6px 0 0; color: #d0dbe8; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 20px; color: var(--muted); font-size: 11px; }
+    .event-source { border: 1px solid #405247; color: #a5b6a8; padding: 1px 5px; letter-spacing: .04em; font-size: 9px; }
+    .event.observed .event-source { border-color: #437151; color: var(--green); }
+    .event.illustrative .event-source { border-color: #73623e; color: var(--amber); }
+    .event time { color: var(--dim); font: inherit; font-size: 10px; overflow-wrap: anywhere; }
+    .event p { margin: 5px 0 0; color: #cadccc; font-size: 11px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .event p::before { content: "> "; color: #668b70; }
+    .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 17px; color: var(--muted); font-size: 10px; }
     .legend span { display: inline-flex; align-items: center; gap: 7px; }
-    .legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); }
+    .legend i { width: 7px; height: 7px; background: var(--green); }
     .legend .illustrative i { background: var(--amber); }
-    .footer { margin: 16px 0 0; color: var(--dim); font-size: 11px; }
+    .footer { margin: 14px 0 0; padding-top: 13px; border-top: 1px dashed #294032; color: var(--dim); font-size: 10px; }
     @media (max-width: 700px) {
-      .wrap { padding: 20px 15px 32px; }
-      .intro { margin: 38px 0 24px; }
+      .wrap { padding: 12px; }
+      .topbar { padding: 10px 12px; }
+      .terminal-body { padding: 15px 12px 20px; }
+      .intro { align-items: flex-start; }
+      .intro-meta { display: none; }
       .runs { grid-template-columns: 1fr; }
-      .run-head, .run-body { padding-left: 16px; padding-right: 16px; }
+      .topology-head { align-items: flex-start; flex-direction: column; gap: 3px; }
+      .topology pre { font-size: 11px; }
     }
   </style>
 </head>
 <body>
   <main class="wrap">
+    <div class="shell">
     <header class="topbar">
-      <div class="brand"><span class="mark" aria-hidden="true">⌁</span> PROTOCOL LAB <span style="color:#53657d">/</span> LIVE</div>
+      <div class="brand"><span class="mark" aria-hidden="true">[::]</span> TERRAPIN_LAB <span class="mark">//</span> LIVE COMPARISON</div>
       <div class="connection" id="connection" role="status">Connecting to event stream</div>
     </header>
+    <div class="terminal-body">
     <section class="intro">
-      <div class="eyebrow">LOCAL LAB &nbsp;·&nbsp; SIDE-BY-SIDE</div>
-      <h1>One protocol. <span>Two perspectives.</span></h1>
-      <p>Compare the events from two local test runs as they arrive. Observed data and illustrative explanations are labeled separately.</p>
+      <div>
+        <div class="eyebrow">$ ./terrapin_lab --compare</div>
+        <h1>SSH / <span>LIVE COMPARISON</span><span aria-hidden="true" style="color:var(--green)">_</span></h1>
+        <p>Two local runs. One timeline per endpoint. Observed events and illustrative explanations remain separate.</p>
+      </div>
+      <div class="intro-meta"><strong>LOCAL SESSION</strong>EVENT SOURCE: JSONL<br>STREAM: SERVER-SENT EVENTS</div>
     </section>
 
-    <div class="notice" id="notice" role="status"><strong>Waiting for events.</strong> The local server streams complete JSON lines as they are written.</div>
+    <section class="topology" aria-label="Illustrative SSH network topology">
+      <div class="topology-head"><span>[ NETWORK TOPOLOGY ]</span><span>ILLUSTRATIVE ONLY / NOT A LIVE TRACE</span></div>
+      <pre aria-hidden="true">  +------------+           +--------------+           +------------+
+  | <strong>SSH CLIENT</strong> | &lt;-------&gt; | NETWORK PATH | &lt;-------&gt; | <strong>SSH SERVER</strong> |
+  +------------+           +--------------+           +------------+
+        \__________________ SSH transport __________________/
+
+  [ KEXINIT ] --&gt; [ NEWKEYS ] --&gt; [ EXT_INFO ] --&gt; [ AUTH ] --&gt; [ VNC* ]</pre>
+      <p class="topology-note">Conceptual path: SSH client to network path to SSH server. *VNC forwarding is optional. This diagram does not indicate live traffic, a tunnel, or an observed interception.</p>
+    </section>
+
+    <div class="notice" id="notice" role="status"><strong>[WAIT]</strong> The local server streams complete JSON lines as they are written.</div>
     <section class="runs" aria-label="Comparison runs">
       <article class="run run-a" data-mode="run_a">
         <div class="run-head">
-          <div><div class="small-label run-id">01 / Run A</div><h2>Run A: Legacy</h2><p>First local test configuration</p></div>
+          <div><div class="small-label run-id">[ SESSION 01 ]</div><h2>Run A: Legacy</h2><p>mode=run_a</p></div>
           <span class="status" data-role="status">Idle</span>
         </div>
         <div class="run-body">
-          <div class="actions"><button type="button" class="btn start" data-action="start">▶ &nbsp; Start</button><button type="button" class="btn" data-action="clear">Clear</button></div>
+          <div class="actions"><button type="button" class="btn start" data-action="start">[ Start ]</button><button type="button" class="btn" data-action="clear">[ Clear ]</button></div>
           <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
           <p class="run-error" data-role="error" role="alert"></p>
           <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
@@ -136,11 +163,11 @@
       </article>
       <article class="run" data-mode="run_b">
         <div class="run-head">
-          <div><div class="small-label run-id">02 / Run B</div><h2>Run B: Updated</h2><p>Second local test configuration</p></div>
+          <div><div class="small-label run-id">[ SESSION 02 ]</div><h2>Run B: Updated</h2><p>mode=run_b</p></div>
           <span class="status" data-role="status">Idle</span>
         </div>
         <div class="run-body">
-          <div class="actions"><button type="button" class="btn start" data-action="start">▶ &nbsp; Start</button><button type="button" class="btn" data-action="clear">Clear</button></div>
+          <div class="actions"><button type="button" class="btn start" data-action="start">[ Start ]</button><button type="button" class="btn" data-action="clear">[ Clear ]</button></div>
           <p class="action-note">Clear removes displayed data only; it does not stop a run or erase the event file.</p>
           <p class="run-error" data-role="error" role="alert"></p>
           <div class="section-heading"><h3>Run metadata</h3><span class="small-label">KEY / VALUE</span></div>
@@ -150,8 +177,10 @@
         </div>
       </article>
     </section>
-    <div class="legend"><span><i></i> Observed · reported by the lab</span><span class="illustrative"><i></i> Illustrative · explanatory, not an observation</span></div>
-    <p class="footer">This dashboard displays what its local event producer reports; it does not independently verify an exploit.</p>
+    <div class="legend"><span><i></i> [OBSERVED] reported by the lab</span><span class="illustrative"><i></i> [ILLUSTRATIVE] explanatory, not an observation</span></div>
+    <p class="footer">// Producer-reported data only. This dashboard does not independently verify an exploit.</p>
+    </div>
+    </div>
   </main>
   <script>
     (() => {
