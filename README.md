@@ -33,6 +33,12 @@ The code in this repository contains, among other artifacts, proof-of-concept at
    - **Extension Downgrade:** `bash scripts/test-ext-downgrade.sh`
    - **Strict Kex (Cade's attack):** `bash scripts/test-strict-kex-downgrade.sh`
 
+**Scope of Cade's Code**
+- Tests the papers attacks against new versions of SSH adding OpenSSH 9.6 to the test scripts
+- Allows testing attacks against different combinations of server and client versions
+- Adds the file "strict_kex_downgrade.py" to test a new attack against OpenSSH 9.6 servers and clients
+- **Results:** Old clients connecting with patched servers were still vulnerable to attack, while a patched  server and client were immune to the attacks. The new attack was stopped by the servers hashing of the kex algorithms line in the handshake messages.
+
 
   To run Gavin's Code that tests different servers and clients involving this exploit:
 
